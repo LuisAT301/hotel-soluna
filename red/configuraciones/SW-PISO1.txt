@@ -1,0 +1,145 @@
+! =====================================================================
+! Hotel Soluna - SW-PISO1 (3560-24PS)
+! Piso 1: Wi-Fi de huespedes, telefonos de las habitaciones y camara del pasillo.
+! Como usarla: en la consola del equipo, escriba "enable" y "configure
+! terminal", y pegue este archivo completo. Las lineas que empiezan con "!"
+! son comentarios. Sin tildes a proposito: IOS solo acepta ASCII.
+! Claves de laboratorio (solo para Packet Tracer): enable Soluna.Enable26,
+! usuario admin / Soluna.Admin26.
+! =====================================================================
+hostname SW-PISO1
+no ip domain-lookup
+ip domain-name soluna.local
+service password-encryption
+service timestamps log datetime msec
+security passwords min-length 10
+enable secret Soluna.Enable26
+username admin privilege 15 secret Soluna.Admin26
+banner motd ^Acceso restringido al personal autorizado del Hotel Soluna. Toda actividad queda registrada.^
+clock timezone CST -6
+!
+! SSH version 2 en lugar de Telnet (la llave RSA requiere hostname y dominio)
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+! Solo los equipos de administracion (VLAN 20) administran la red
+ip access-list standard ADMIN-SSH
+ remark Administracion de la red solo desde la VLAN 20
+ permit 192.168.20.0 0.0.0.255
+!
+line con 0
+ login local
+ exec-timeout 10 0
+ logging synchronous
+line vty 0 15
+ login local
+ transport input ssh
+ access-class ADMIN-SSH in
+ exec-timeout 10 0
+!
+! Hora y registro de eventos en el servidor de servicios (192.168.40.12)
+ntp server 192.168.40.12
+logging 192.168.40.12
+!
+vtp mode transparent
+spanning-tree mode rapid-pvst
+!
+vlan 60
+ name VOZ
+vlan 70
+ name SEGURIDAD
+vlan 80
+ name HUESPEDES
+vlan 99
+ name GESTION
+vlan 666
+ name SIN-USO
+vlan 999
+ name NATIVA
+!
+! Proteccion contra servidores DHCP falsos: solo se confia en el enlace al nucleo
+ip dhcp snooping
+ip dhcp snooping vlan 60,80
+no ip dhcp snooping information option
+!
+! Enlace doble (EtherChannel LACP) hacia el nucleo
+interface range GigabitEthernet0/1 - 2
+ description Enlace doble a SW-NUCLEO
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ ip dhcp snooping trust
+ channel-group 1 mode active
+ no shutdown
+interface Port-channel1
+ description Enlace doble a SW-NUCLEO
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ ip dhcp snooping trust
+!
+interface FastEthernet0/1
+ description AP-PISO1 (SSID Soluna-Huespedes)
+ switchport mode access
+ switchport access vlan 80
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface FastEthernet0/2
+ description Habitacion 101: TEL-101 y toma de red
+ switchport mode access
+ switchport access vlan 80
+ switchport voice vlan 60
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 3
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ no shutdown
+interface FastEthernet0/3
+ description Habitacion 102: TEL-102 y toma de red
+ switchport mode access
+ switchport access vlan 80
+ switchport voice vlan 60
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 3
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ no shutdown
+interface FastEthernet0/5
+ description CAM-PISO1 (pasillo)
+ switchport mode access
+ switchport access vlan 70
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ no shutdown
+!
+! Puertos sin uso: apagados y en una VLAN que no lleva a ningun lado
+interface range FastEthernet0/4, FastEthernet0/6 - 24
+ description Puerto sin uso
+ switchport mode access
+ switchport access vlan 666
+ shutdown
+!
+! Administracion del switch por la VLAN 99
+interface Vlan99
+ description Gestion de SW-PISO1
+ ip address 192.168.99.12 255.255.255.0
+ no shutdown
+ip default-gateway 192.168.99.1
+!
+end
+write memory

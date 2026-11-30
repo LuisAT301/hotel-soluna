@@ -1,0 +1,331 @@
+! =====================================================================
+! Hotel Soluna - SW-NUCLEO (3650-24PS)
+! Nucleo de capa 3: gateway de cada VLAN, DHCP, filtros entre redes y enlaces dobles.
+! Como usarla: en la consola del equipo, escriba "enable" y "configure
+! terminal", y pegue este archivo completo. Las lineas que empiezan con "!"
+! son comentarios. Sin tildes a proposito: IOS solo acepta ASCII.
+! Claves de laboratorio (solo para Packet Tracer): enable Soluna.Enable26,
+! usuario admin / Soluna.Admin26.
+! =====================================================================
+hostname SW-NUCLEO
+no ip domain-lookup
+ip domain-name soluna.local
+service password-encryption
+service timestamps log datetime msec
+security passwords min-length 10
+enable secret Soluna.Enable26
+username admin privilege 15 secret Soluna.Admin26
+banner motd ^Acceso restringido al personal autorizado del Hotel Soluna. Toda actividad queda registrada.^
+clock timezone CST -6
+!
+! SSH version 2 en lugar de Telnet (la llave RSA requiere hostname y dominio)
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+!
+! Solo los equipos de administracion (VLAN 20) administran la red
+ip access-list standard ADMIN-SSH
+ remark Administracion de la red solo desde la VLAN 20
+ permit 192.168.20.0 0.0.0.255
+!
+line con 0
+ login local
+ exec-timeout 10 0
+ logging synchronous
+line vty 0 15
+ login local
+ transport input ssh
+ access-class ADMIN-SSH in
+ exec-timeout 10 0
+!
+! Hora y registro de eventos en el servidor de servicios (192.168.40.12)
+ntp server 192.168.40.12
+logging 192.168.40.12
+!
+vtp mode transparent
+spanning-tree mode rapid-pvst
+!
+! VLAN por area
+vlan 10
+ name RECEPCION
+vlan 20
+ name ADMINISTRACION
+vlan 30
+ name PUNTOS-VENTA
+vlan 40
+ name SERVIDORES
+vlan 50
+ name PERSONAL-WIFI
+vlan 60
+ name VOZ
+vlan 70
+ name SEGURIDAD
+vlan 80
+ name HUESPEDES
+vlan 99
+ name GESTION
+vlan 666
+ name SIN-USO
+vlan 999
+ name NATIVA
+!
+! El nucleo es la raiz del arbol de expansion de todas las VLAN
+spanning-tree vlan 10,20,30,40,50,60,70,80,99 root primary
+!
+! Enlace doble (EtherChannel LACP) hacia SW-RECEPCION
+interface range GigabitEthernet1/0/1 - 2
+ description Enlace doble a SW-RECEPCION
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,50,60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 1 mode active
+ no shutdown
+interface Port-channel1
+ description Enlace doble a SW-RECEPCION
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,20,30,50,60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+!
+! Enlace doble (EtherChannel LACP) hacia SW-PISO1
+interface range GigabitEthernet1/0/3 - 4
+ description Enlace doble a SW-PISO1
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 2 mode active
+ no shutdown
+interface Port-channel2
+ description Enlace doble a SW-PISO1
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+!
+! Enlace doble (EtherChannel LACP) hacia SW-PISO2
+interface range GigabitEthernet1/0/5 - 6
+ description Enlace doble a SW-PISO2
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 3 mode active
+ no shutdown
+interface Port-channel3
+ description Enlace doble a SW-PISO2
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+!
+! Enlace doble (EtherChannel LACP) hacia SW-PISO3
+interface range GigabitEthernet1/0/7 - 8
+ description Enlace doble a SW-PISO3
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+ channel-group 4 mode active
+ no shutdown
+interface Port-channel4
+ description Enlace doble a SW-PISO3
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 60,70,80,99
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface GigabitEthernet1/0/10
+ description NODO-CONTINGENCIA (Docker: Nginx, API y PostgreSQL)
+ switchport mode access
+ switchport access vlan 40
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface GigabitEthernet1/0/11
+ description SERVIDOR-RESPALDOS (respaldos y grabacion de camaras)
+ switchport mode access
+ switchport access vlan 40
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface GigabitEthernet1/0/12
+ description SERVIDOR-SERVICIOS (DNS interno, NTP y Syslog)
+ switchport mode access
+ switchport access vlan 40
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface GigabitEthernet1/0/20
+ description R-TELEFONIA Fa0/0 (central telefonica)
+ switchport mode access
+ switchport access vlan 60
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+!
+! Enlace enrutado hacia el router de borde
+interface GigabitEthernet1/0/24
+ description Enlace enrutado a R-BORDE G0/0/0
+ no switchport
+ ip address 10.0.0.2 255.255.255.252
+ no shutdown
+!
+! Puertos sin uso: apagados y en una VLAN que no lleva a ningun lado
+interface range GigabitEthernet1/0/9, GigabitEthernet1/0/13 - 19, GigabitEthernet1/0/21 - 23
+ description Puerto sin uso
+ switchport mode access
+ switchport access vlan 666
+ shutdown
+!
+! Enrutamiento entre VLAN y salida por el router de borde
+ip routing
+ip route 0.0.0.0 0.0.0.0 10.0.0.1
+!
+! ---- Filtros entre redes (se aplican a lo que entra a cada gateway) ----
+ip access-list extended RECEPCION-ENTRADA
+ remark Recepcion: Internet, servidores, telefonos y personal; no administracion, cajas, camaras, gestion ni huespedes
+ permit udp any any eq bootps
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 established
+ permit icmp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 echo-reply
+ deny ip any 192.168.20.0 0.0.0.255
+ deny ip any 192.168.30.0 0.0.0.255
+ deny ip any 192.168.70.0 0.0.0.255
+ deny ip any 192.168.99.0 0.0.0.255
+ deny ip any 172.16.0.0 0.0.3.255
+ permit ip 192.168.10.0 0.0.0.255 any
+!
+ip access-list extended PUNTOS-VENTA-ENTRADA
+ remark Cajas del restaurante y bar (PCI DSS): solo DNS publico y HTTPS hacia la nube
+ permit udp any any eq bootps
+ permit icmp 192.168.30.0 0.0.0.255 host 192.168.30.1 echo
+ permit tcp 192.168.30.0 0.0.0.255 192.168.20.0 0.0.0.255 established
+ permit icmp 192.168.30.0 0.0.0.255 192.168.20.0 0.0.0.255 echo-reply
+ permit udp 192.168.30.0 0.0.0.255 host 198.51.100.53 eq domain
+ permit tcp 192.168.30.0 0.0.0.255 host 198.51.100.10 eq 443
+ deny ip any any
+!
+ip access-list extended PERSONAL-ENTRADA
+ remark Tabletas de limpieza y mantenimiento: Internet y nodo de contingencia; nada mas de la red interna
+ permit udp any any eq bootps
+ permit icmp 192.168.50.0 0.0.0.255 host 192.168.50.1 echo
+ permit udp 192.168.50.0 0.0.0.255 host 192.168.40.12 eq domain
+ permit tcp 192.168.50.0 0.0.0.255 host 192.168.40.10 eq www
+ permit tcp 192.168.50.0 0.0.0.255 host 192.168.40.10 eq 443
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip 192.168.50.0 0.0.0.255 any
+!
+ip access-list extended VOZ-ENTRADA
+ remark Telefonos y central: entre ellos (misma VLAN); fuera solo responden y usan NTP y Syslog
+ permit udp any any eq bootps
+ permit tcp 192.168.60.0 0.0.0.255 192.168.20.0 0.0.0.255 established
+ permit icmp 192.168.60.0 0.0.0.255 192.168.20.0 0.0.0.255 echo-reply
+ permit icmp 192.168.60.0 0.0.0.255 192.168.10.0 0.0.0.255 echo-reply
+ permit udp 192.168.60.0 0.0.0.255 host 192.168.40.12 eq ntp
+ permit udp 192.168.60.0 0.0.0.255 host 192.168.40.12 eq syslog
+ deny ip any any
+!
+ip access-list extended SEGURIDAD-ENTRADA
+ remark Camaras: solo hacia el grabador (servidor de respaldos); sin Internet
+ permit icmp 192.168.70.0 0.0.0.255 host 192.168.70.1 echo
+ permit ip 192.168.70.0 0.0.0.255 host 192.168.40.11
+ permit tcp 192.168.70.0 0.0.0.255 192.168.20.0 0.0.0.255 established
+ permit icmp 192.168.70.0 0.0.0.255 192.168.20.0 0.0.0.255 echo-reply
+ deny ip any any
+!
+ip access-list extended HUESPEDES-ENTRADA
+ remark Wi-Fi de huespedes: solo Internet; ningun equipo del hotel
+ permit udp any any eq bootps
+ permit icmp 172.16.0.0 0.0.3.255 host 172.16.0.1 echo
+ permit udp 172.16.0.0 0.0.3.255 host 198.51.100.53 eq domain
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip 172.16.0.0 0.0.3.255 any
+!
+ip access-list extended GESTION-ENTRADA
+ remark Equipos de red: solo responden a administracion y usan NTP y Syslog
+ permit tcp 192.168.99.0 0.0.0.255 192.168.20.0 0.0.0.255 established
+ permit icmp 192.168.99.0 0.0.0.255 192.168.20.0 0.0.0.255 echo-reply
+ permit udp 192.168.99.0 0.0.0.255 host 192.168.40.12 eq ntp
+ permit udp 192.168.99.0 0.0.0.255 host 192.168.40.12 eq syslog
+ deny ip any any
+!
+! ---- Gateways de cada VLAN ----
+interface Vlan10
+ description Gateway de RECEPCION
+ ip address 192.168.10.1 255.255.255.0
+ ip access-group RECEPCION-ENTRADA in
+ no shutdown
+interface Vlan20
+ description Gateway de ADMINISTRACION
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+interface Vlan30
+ description Gateway de PUNTOS-VENTA
+ ip address 192.168.30.1 255.255.255.0
+ ip access-group PUNTOS-VENTA-ENTRADA in
+ no shutdown
+interface Vlan40
+ description Gateway de SERVIDORES
+ ip address 192.168.40.1 255.255.255.0
+ no shutdown
+interface Vlan50
+ description Gateway de PERSONAL-WIFI
+ ip address 192.168.50.1 255.255.255.0
+ ip access-group PERSONAL-ENTRADA in
+ no shutdown
+interface Vlan60
+ description Gateway de VOZ
+ ip address 192.168.60.1 255.255.255.0
+ ip access-group VOZ-ENTRADA in
+ no shutdown
+interface Vlan70
+ description Gateway de SEGURIDAD
+ ip address 192.168.70.1 255.255.255.0
+ ip access-group SEGURIDAD-ENTRADA in
+ no shutdown
+interface Vlan80
+ description Gateway de HUESPEDES
+ ip address 172.16.0.1 255.255.252.0
+ ip access-group HUESPEDES-ENTRADA in
+ no shutdown
+interface Vlan99
+ description Gateway de GESTION
+ ip address 192.168.99.1 255.255.255.0
+ ip access-group GESTION-ENTRADA in
+ no shutdown
+!
+! ---- DHCP (la VLAN 60 la atiende R-TELEFONIA; servidores, camaras y gestion usan IP fija) ----
+ip dhcp excluded-address 192.168.10.1 192.168.10.30
+ip dhcp excluded-address 192.168.20.1 192.168.20.30
+ip dhcp excluded-address 192.168.30.1 192.168.30.30
+ip dhcp excluded-address 192.168.50.1 192.168.50.30
+ip dhcp excluded-address 172.16.0.1 172.16.0.30
+ip dhcp pool RECEPCION
+ network 192.168.10.0 255.255.255.0
+ default-router 192.168.10.1
+ dns-server 192.168.40.12
+ip dhcp pool ADMINISTRACION
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.1
+ dns-server 192.168.40.12
+ip dhcp pool PUNTOS-VENTA
+ network 192.168.30.0 255.255.255.0
+ default-router 192.168.30.1
+ dns-server 198.51.100.53
+ip dhcp pool PERSONAL-WIFI
+ network 192.168.50.0 255.255.255.0
+ default-router 192.168.50.1
+ dns-server 192.168.40.12
+ip dhcp pool HUESPEDES
+ network 172.16.0.0 255.255.252.0
+ default-router 172.16.0.1
+ dns-server 198.51.100.53
+!
+end
+write memory
