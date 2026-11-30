@@ -1,6 +1,6 @@
 """Punto de entrada de la API del Hotel Soluna.
 
-Crea la aplicación FastAPI, le conecta los doce grupos de rutas (routers) y
+Crea la aplicación FastAPI, le conecta los catorce grupos de rutas (routers) y
 agrega un middleware que identifica la réplica que atendió cada solicitud.
 
 El mismo objeto ``app`` se ejecuta de dos maneras:
@@ -10,7 +10,7 @@ El mismo objeto ``app`` se ejecuta de dos maneras:
 from fastapi import FastAPI, Request
 
 from .dependencias import REPLICA
-from .routers import (auth, comprobantes, cuentas, gestion, habitaciones, ota, pagos, publico, resenas, reservas,
+from .routers import (auth, avisos, comprobantes, cuentas, gestion, habitaciones, ota, pagos, publico, resenas, reservas,
                       sistema, solicitudes, usuarios)
 
 # La documentación interactiva (Swagger) queda bajo /api para que Nginx y los
@@ -36,9 +36,10 @@ app = FastAPI(
 #   ota           avisos firmados de la agencia de viajes en línea
 #   publico       datos del sitio (tipos de habitación) y suscripciones
 #   resenas       reseñas verificadas de huéspedes con una estadía cumplida
+#   avisos        correos de las tareas automáticas de la base (reservas liberadas o vencidas)
 #   sistema       salud del servicio y bitácora
 for modulo in (auth, usuarios, habitaciones, reservas, gestion, cuentas, solicitudes, pagos, comprobantes, ota, publico,
-               resenas, sistema):
+               resenas, avisos, sistema):
     app.include_router(modulo.router)
 
 

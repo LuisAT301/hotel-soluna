@@ -269,8 +269,15 @@ class Linea(BaseModel):
     subtotal: Decimal
 
 
+class Referencia(BaseModel):
+    """Comprobante al que se refiere una nota de crédito (el que anula o corrige)."""
+    clave: str
+    codigo: str          # "01" = anula el documento de referencia
+    razon: str = Field(min_length=1, max_length=180)
+
+
 class Comprobante(BaseModel):
-    """Factura electrónica que envía el hotel."""
+    """Factura o nota de crédito electrónica que envía el hotel."""
     clave: str
     consecutivo: str
     fecha_emision: datetime
@@ -280,6 +287,7 @@ class Comprobante(BaseModel):
     subtotal: Decimal
     impuesto: Decimal
     total: Decimal
+    referencia: Referencia | None = None     # obligatoria en las notas de crédito
 
 
 @app.post("/hacienda/recepcion", tags=["hacienda"], dependencies=[Depends(autorizar)])
@@ -290,7 +298,9 @@ def recibir_comprobante(c: Comprobante):
       - clave de 50 dígitos que empieza con 506 (Costa Rica);
       - consecutivo de 20 dígitos, igual al que va dentro de la clave, en las
         posiciones 21 a 40 (después de país, 3; fecha, 6; y cédula, 12);
-      - las líneas suman el subtotal, el IVA es el 13 % y el total es su suma.
+      - las líneas suman el subtotal, el IVA es el 13 % y el total es su suma;
+      - una nota de crédito (tipo 03 en el consecutivo) indica la clave de 50
+        dígitos del comprobante que anula, con el código 01.
     Si la misma clave llega otra vez, devuelve la respuesta ya dada.
     """
     existente = almacen.obtener_comprobante(c.clave)
@@ -309,6 +319,12 @@ def recibir_comprobante(c: Comprobante):
         errores.append("el IVA no corresponde al 13 %")
     if c.subtotal + c.impuesto != c.total:
         errores.append("el total no es subtotal más impuesto")
+    if c.consecutivo[8:10] == "03":
+        ref = c.referencia
+        if ref is None:
+            errores.append("la nota de crédito debe indicar el comprobante que anula")
+        elif not (len(ref.clave) == 50 and ref.clave.isdigit() and ref.clave.startswith("506")) or ref.codigo != "01":
+            errores.append("la referencia de la nota de crédito no es válida")
 
     respuesta = {
         "clave": c.clave,

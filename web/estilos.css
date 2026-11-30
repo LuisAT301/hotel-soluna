@@ -693,6 +693,10 @@ input.precio-corto { min-width: 0; width: 7em; padding: 5px 8px; }
 
 /* Comprobantes de pago (etapa 6) */
 .nota-rechazo { display: block; color: #8E3524; max-width: 28ch; }
+.nota-plazo { display: block; color: var(--gris); max-width: 28ch; }
+/* Factura anulada por una nota de crédito */
+.nota-anulada { border-left: 3px solid #8E3524; padding: 4px 0 4px 12px; margin: 12px 0; }
+.nota-anulada p { margin: 0 0 6px; }
 .lista-simple { margin: 0 0 8px; padding-left: 18px; font-size: .9rem; color: var(--gris); }
 .dialogo-archivo { width: min(92vw, 820px); }
 .archivo-vista { display: flex; justify-content: center; background: var(--arena); border-radius: 8px;

@@ -87,6 +87,11 @@ function accionesDePago(r) {
   if (r.comprobante_estado === 'rechazado') {
     partes.push(el('small', { clase: 'nota-rechazo' }, `Comprobante rechazado: ${r.comprobante_motivo}`));
   }
+  // Plazo de pago: vencido, la base cancela la reserva sola y le avisa por correo
+  if (r.pagar_antes_de) {
+    partes.push(el('small', { clase: 'nota-plazo' },
+      `Pague antes del ${fechaHora(r.pagar_antes_de)}; después la reserva se cancela sola.`));
+  }
   return partes;
 }
 

@@ -142,6 +142,8 @@ class ReservaSalida(BaseModel):
     creada_en: datetime
     # Hasta cuándo se garantizan la habitación y la tarifa (reservas que se pagan al llegar y aún no ingresan)
     garantia_hasta: datetime | None = None
+    # Hasta cuándo puede pagarse una reserva en línea pendiente; después se cancela sola
+    pagar_antes_de: datetime | None = None
     # Estado del último comprobante de pago enviado (pendiente, aceptado o rechazado) y, si se rechazó, por qué
     comprobante_estado: str | None = None
     comprobante_motivo: str | None = None
@@ -154,8 +156,20 @@ class SolicitudPago(BaseModel):
     token: str = Field(pattern=r"^tok_[A-Za-z0-9_-]{8,64}$")
 
 
+class NotaCreditoSalida(BaseModel):
+    """Nota de crédito electrónica que anula una factura, con su estado ante Hacienda."""
+    model_config = ConfigDict(from_attributes=True)
+
+    clave: str
+    consecutivo: str
+    total: Decimal
+    estado: str
+    mensaje: str | None
+    emitida_en: datetime
+
+
 class FacturaSalida(BaseModel):
-    """Factura electrónica con su estado ante Hacienda."""
+    """Factura electrónica con su estado ante Hacienda y, si se anuló, la nota de crédito."""
     model_config = ConfigDict(from_attributes=True)
 
     clave: str
@@ -166,6 +180,7 @@ class FacturaSalida(BaseModel):
     estado: str
     mensaje: str | None
     emitida_en: datetime
+    anulada_por: NotaCreditoSalida | None = None   # al cancelar una reserva pagada
 
 
 class PagoSalida(BaseModel):
@@ -634,6 +649,20 @@ class ReservaLiberada(BaseModel):
     codigo: str
     habitacion: str
     fecha_entrada: date
+
+
+class ReservaVencida(BaseModel):
+    """Reserva en línea cancelada porque no se pagó dentro del plazo."""
+    codigo: str
+    habitacion: str
+    plazo: datetime                # hasta cuándo podía pagarse
+
+
+class ResultadoAvisos(BaseModel):
+    """Cuántos avisos automáticos por correo se procesaron en una pasada."""
+    enviados: int                  # entregados al servidor de correo
+    omitidos: int                  # descartados a propósito (dominio de prueba o correo desactivado)
+    fallidos: int                  # fallaron; se reintentan en la próxima pasada
 
 
 # ---------------------------------------------------------------------

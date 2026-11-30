@@ -324,11 +324,13 @@ async function cargarReservas() {
 async function cancelar(reserva) {
   const { codigo } = reserva;
   const pregunta = reserva.tiene_factura
-    ? `¿Cancelar la reserva ${codigo}? Se reembolsará el pago por el mismo medio con que se hizo.`
+    ? `¿Cancelar la reserva ${codigo}? Se reembolsará el pago por el mismo medio con que se hizo y se emitirá `
+      + 'una nota de crédito que anula la factura.'
     : `¿Cancelar la reserva ${codigo}?`;
   if (!window.confirm(pregunta)) return;
   await api(`/api/reservas/${encodeURIComponent(codigo)}/cancelar`, { metodo: 'POST' });
-  avisar(reserva.tiene_factura ? `Reserva ${codigo} cancelada y pago reembolsado.` : `Reserva ${codigo} cancelada.`);
+  avisar(reserva.tiene_factura ? `Reserva ${codigo} cancelada: pago reembolsado y factura anulada con nota de crédito.`
+    : `Reserva ${codigo} cancelada.`);
   await cargarReservas();
   if (ultimaBusqueda) await buscar(ultimaBusqueda);
 }
@@ -380,6 +382,15 @@ async function verFactura(reserva) {
   $('#factura-impuesto').textContent = dinero.format(Number(f.impuesto));
   $('#factura-total').textContent = dinero.format(Number(f.total));
   $('#factura-clave').textContent = f.clave;
+  const nota = f.anulada_por;
+  $('#factura-anulada').hidden = !nota;
+  if (nota) {
+    $('#nota-consecutivo').textContent = nota.consecutivo;
+    $('#nota-estado').textContent = { aceptada: 'aceptada por Hacienda', rechazada: 'rechazada por Hacienda', pendiente: 'pendiente de envío' }[nota.estado] || nota.estado;
+    $('#nota-fecha').textContent = new Date(nota.emitida_en).toLocaleString('es-CR');
+    $('#nota-total').textContent = dinero.format(Number(nota.total));
+    $('#nota-clave').textContent = nota.clave;
+  }
   $('#dlg-factura').showModal();
 }
 
@@ -544,10 +555,11 @@ async function cargarSuscriptores() {
 
 // ---------------------------------------------------------------------
 // Reseñas verificadas
-// Solo opina quien inició sesión y tiene una reservación propia ya cumplida;
-// la API comprueba esas reglas y aquí solo se muestran sus mensajes.
+// Solo opina quien inició sesión y tiene una reservación propia ya cumplida:
+// con el ingreso registrado en el hotel y la fecha de salida alcanzada. La
+// API comprueba esas reglas y aquí solo se muestran sus mensajes.
 // ---------------------------------------------------------------------
-const ESTADOS_CUMPLIDOS = ['confirmada', 'en_curso', 'finalizada'];
+const ESTADOS_CUMPLIDOS = ['en_curso', 'finalizada'];
 
 /** Indica si una reserva ya terminó y se puede reseñar (la API vuelve a comprobarlo). */
 function estadiaCumplida(reserva) {

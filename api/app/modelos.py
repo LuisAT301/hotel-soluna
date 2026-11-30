@@ -154,11 +154,13 @@ class Pago(Base):
 
 
 class Factura(Base):
-    """Factura electrónica de una reserva: la del hospedaje pagado en línea o la de la cuenta final.
+    """Comprobante electrónico de una reserva: factura del hospedaje, de la cuenta final, o nota de crédito.
 
-    Hay como máximo una de cada concepto por reserva. La de la cuenta final
+    Hay como máximo uno de cada concepto por reserva. La de la cuenta final
     (lo cobrado en el hotel: hospedaje que se paga al llegar y consumos)
-    guarda sus líneas, para reenviarlas si Hacienda no respondió.
+    guarda sus líneas, para reenviarlas si Hacienda no respondió. La nota de
+    crédito anula la factura del hospedaje cuando la reserva se cancela y se
+    devuelve el pago; ``referencia_id`` señala la factura anulada.
     ``estado`` empieza en "pendiente" y cambia a "aceptada" o "rechazada"
     cuando responde Hacienda.
     """
@@ -173,12 +175,17 @@ class Factura(Base):
     total: Mapped[Decimal]
     estado: Mapped[str] = mapped_column(default="pendiente")
     mensaje: Mapped[str | None]                  # respuesta de Hacienda
-    concepto: Mapped[str] = mapped_column(default="hospedaje")    # hospedaje o cuenta_final
+    concepto: Mapped[str] = mapped_column(default="hospedaje")    # hospedaje, cuenta_final o nota_credito
     lineas: Mapped[list | None] = mapped_column(JSONB)           # solo en la cuenta final
     emitida_en: Mapped[datetime] = mapped_column(server_default=func.now())
     respondida_en: Mapped[datetime | None]
+    referencia_id: Mapped[int | None] = mapped_column(ForeignKey("facturas.id"))   # solo en notas de crédito
 
     reserva: Mapped[Reserva] = relationship()
+    # La factura que anula esta nota de crédito, y la nota de crédito que anula esta factura (si la hay)
+    referencia: Mapped["Factura | None"] = relationship(remote_side=[id], foreign_keys=[referencia_id])
+    anulada_por: Mapped["Factura | None"] = relationship(
+        primaryjoin="Factura.id == foreign(Factura.referencia_id)", viewonly=True, uselist=False)
 
 
 class Resena(Base):
@@ -337,3 +344,23 @@ def _del_ultimo_comprobante(columna):
 
 Reserva.comprobante_estado = _del_ultimo_comprobante(Comprobante.estado)
 Reserva.comprobante_motivo = _del_ultimo_comprobante(Comprobante.motivo)
+# Cuándo se revisó: si se rechazó, el plazo de pago de la reserva vuelve a contar desde ahí
+Reserva.comprobante_revisado_en = _del_ultimo_comprobante(Comprobante.revisado_en)
+
+
+class AvisoCorreo(Base):
+    """Correo que una tarea automática de la base dejó pendiente para el huésped.
+
+    La base no puede enviar correos: cuando libera una reserva no presentada
+    o cancela una en línea sin pagar, deja aquí el aviso, y la API lo redacta
+    y lo envía (routers/avisos.py). La API solo marca el resultado del envío.
+    """
+    __tablename__ = "avisos_correo"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tipo: Mapped[str]                        # reserva_liberada o reserva_vencida
+    reserva_id: Mapped[int] = mapped_column(ForeignKey("reservas.id"))
+    creado_en: Mapped[datetime] = mapped_column(server_default=func.now())
+    enviado_en: Mapped[datetime | None]      # entregado al servidor de correo, u omitido (dominio de prueba)
+    intentos: Mapped[int] = mapped_column(default=0)
+    ultimo_error: Mapped[str | None]

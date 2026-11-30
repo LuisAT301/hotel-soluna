@@ -38,12 +38,25 @@ nodo local de contingencia en el hotel.
 
 ## Arquitectura
 
-Los diagramas se encuentran en `docs/diagramas/`. El modelo de datos ya está disponible en PNG, SVG y
-draw.io (editable en https://app.diagrams.net): `modelo-er` (entidad-relación, notación de Chen) y
-`modelo-relacional` (tablas, columnas, claves y restricciones), y la topología de la red del hotel en `red-hotel`
-(bloque 5, explicada en [`red/README.md`](red/README.md)). El de despliegue llega con el bloque 6. El despliegue en la nube, sus decisiones de
+Los diagramas se encuentran en `docs/diagramas/`, cada uno en PNG, SVG y draw.io (editable en
+https://app.diagrams.net):
+
+| Diagrama | Qué muestra |
+|---|---|
+| `arquitectura-nube` | Componentes en Vercel y Supabase, proveedores (Brevo, GitHub), comunicaciones cifradas y el nodo local de contingencia |
+| `despliegue-docker` | Contenedores, redes `backend` y `datos`, puertos publicados, volúmenes, secretos y respaldos del bloque 4 |
+| `ciclo-reserva` | Estados de una reserva y qué los cambia: acciones de personas y tareas automáticas de la base |
+| `flujo-pago` | Secuencia del pago con tarjeta, del pago con comprobante y de la cancelación con nota de crédito |
+| `tareas-automaticas` | Tareas de `pg_cron`, avisos por correo con `pg_net` y la simulación del historial |
+| `modelo-er` y `modelo-relacional` | Modelo de datos: entidad-relación (notación de Chen) y tablas con columnas, claves y restricciones |
+| `red-hotel` | Topología de la red del hotel (bloque 5, explicada en [`red/README.md`](red/README.md)) |
+
+Los cinco primeros (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
+draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
+
+![Arquitectura en la nube](docs/diagramas/arquitectura-nube.png)
 
 **En la nube** (lo que usan los huéspedes):
 
@@ -175,7 +188,8 @@ El pie de página muestra qué réplica de la API respondió la última solicitu
   - la cuenta está activa;
   - la reservación es del usuario: la hizo con su cuenta, o está a nombre de su mismo correo, como las de
     recepción o de la agencia cuando el huésped crea su cuenta después;
-  - la estadía está cumplida: no se canceló, no quedó sin pagar y su fecha de salida ya llegó;
+  - la estadía está cumplida: recepción registró el ingreso del huésped (la reserva está en curso o finalizada)
+    y su fecha de salida ya llegó. Una reserva pagada en la que nunca se registró el ingreso no cuenta;
   - esa reservación no tiene ya una reseña.
 
   Un código inexistente y uno ajeno dan la misma respuesta, para no revelar qué códigos existen. Se publica el
@@ -279,7 +293,8 @@ posibles hoy y su historial (tomado de la bitácora, con quién hizo cada cosa):
   la habitación. Si el huésped ya ingresó, la entrada no cambia y la habitación nueva debe estar lista; la
   anterior queda sucia. Una reserva pagada en línea solo admite cambios que no alteran el monto, porque ya
   tiene factura; las noches adicionales se registran como una reserva nueva.
-- **Cancelar:** la misma cancelación de siempre, con reembolso si hubo pago en línea.
+- **Cancelar:** la misma cancelación de siempre, con reembolso si hubo pago en línea y la nota de crédito que
+  anula la factura.
 
 Para probarlo en el sitio de Vercel o en Docker: entre como `recepcion@soluna.test`, cree una reserva con
 entrada hoy con **Nueva reserva** y búsquela en **Llegadas**. Las reservas de recepción nacen confirmadas, así que
@@ -330,9 +345,48 @@ hacen exactamente lo mismo:
 Entre el vencimiento y la liberación, el tablero y la lista de recepción muestran **Garantía vencida**. Cada
 reserva liberada queda en su historial como *Liberada: no se presentó antes de la hora de garantía*, hecha por
 el sistema; si la liberación la pidió una persona con el botón, la bitácora también registra quién. La función
-es idempotente: una reserva liberada queda cancelada y no vuelve a cumplir las condiciones. No envía correo,
-porque la confirmación ya anunció la política. En Docker no hay `pg_cron`; ahí se usa el botón o
+es idempotente: una reserva liberada queda cancelada y no vuelve a cumplir las condiciones. El huésped recibe el
+correo **Reserva liberada**, que explica que no se registró su ingreso antes de la hora de garantía, que no se hizo
+ningún cobro y a qué teléfono llamar si aún desea hospedarse (ver *Avisos automáticos por correo*). En Docker no
+hay `pg_cron`; ahí se usa el botón o
 `docker compose exec db psql -U postgres -d hotel -c "SELECT * FROM liberar_no_presentados()"`.
+
+#### Vencimiento de las reservas en línea sin pagar
+
+Una reserva en línea nace **pendiente de pago** y ocupa la habitación mientras tanto. Para que una reserva
+abandonada no bloquee la habitación, el cliente tiene **24 horas** (`PLAZO_PAGO_HORAS`) para pagar con tarjeta o
+enviar un comprobante de SINPE Móvil o transferencia:
+
+- El plazo cuenta desde que se creó la reserva o desde que recepción **rechazó el último comprobante**: quien
+  envió un comprobante equivocado recibe un plazo nuevo para corregirlo, y el correo de rechazo le indica la
+  fecha y la hora límite.
+- Mientras hay un **comprobante en revisión**, el plazo no corre: el cliente ya pagó y espera la respuesta del
+  hotel.
+- Mis reservas muestra *Pague antes del …* junto a los botones de pago, y la gestión de la reserva lo indica a
+  recepción.
+
+Vencido el plazo, la función `vencer_reservas_sin_pago()` cancela la reserva, libera la habitación, deja la
+constancia *Cancelada: no se pagó dentro del plazo* en el historial y el huésped recibe el correo **Reserva sin
+pagar cancelada**. La ejecutan `pg_cron` cada hora en el minuto 35 (tarea `soluna-vencer-sin-pago`) y el botón
+**Vencer sin pagar** de Recepción. Si un pago con tarjeta o un comprobante llegan en el mismo instante, la función
+salta esa reserva (la fila está bloqueada por el pago) y vuelve a revisar el plazo con los datos ya confirmados:
+nunca cancela una reserva que se acaba de pagar.
+
+#### Avisos automáticos por correo
+
+Las tareas que la base ejecuta por su cuenta no pueden enviar correos: no conocen el servidor de correo ni sus
+claves. Por eso dejan el aviso en la tabla `avisos_correo` y la API lo redacta y lo envía con la ruta
+`POST /api/avisos/enviar`:
+
+1. La liberación o el vencimiento cancelan la reserva y agregan el aviso, en la misma transacción.
+2. En Supabase, la tarea `soluna-enviar-avisos` revisa cada 15 minutos si hay avisos pendientes y, si los hay,
+   llama a esa ruta con `pg_net`. Los botones de Recepción la ejecutan al terminar, sin esperar.
+3. La API toma cada aviso una sola vez (`FOR UPDATE SKIP LOCKED`), lo envía y anota el resultado. Si el servidor
+   de correo falla, lo reintenta en las pasadas siguientes, hasta 5 veces.
+
+La ruta no exige sesión a propósito: lo único que puede hacer es enviar, una sola vez, los avisos que la base ya
+decidió enviar, y solo responde cuántos procesó. La API puede leer los avisos y marcar su resultado, pero no
+crearlos ni borrarlos.
 
 ### Cuenta de la habitación: consumos y factura final
 
@@ -397,7 +451,26 @@ base de datos:
   borra la imagen 90 días después de revisada y conserva el registro como respaldo del pago.
 - **Cancelación:** si el cliente cancela antes de la revisión, el comprobante queda sin efecto. Si ya estaba
   pagada, la devolución no pasa por la pasarela: queda registrada y el correo indica que se hará por el mismo
-  medio.
+  medio. La factura se anula con una nota de crédito (ver *Nota de crédito al cancelar una reserva pagada*).
+- **Plazo:** una reserva en línea sin pagar vence 24 horas después de creada o del último rechazo; con un
+  comprobante en revisión no vence (ver *Vencimiento de las reservas en línea sin pagar*).
+
+### Nota de crédito al cancelar una reserva pagada
+
+Cuando se cancela una reserva cuyo hospedaje ya se facturó (pagada en línea con tarjeta, SINPE Móvil o
+transferencia), se devuelve el pago y la factura no puede quedar vigente. En la misma operación, la API emite una
+**nota de crédito electrónica**, el comprobante que Hacienda usa para anular una factura:
+
+- **Numeración propia:** tipo de comprobante `03` en el consecutivo (`00100001030000000001`), con su propia
+  secuencia en la base (`consecutivo_nota_credito`), porque cada tipo de comprobante lleva su numeración.
+- **Mismo monto** que la factura (anulación total) y la **referencia** a la factura que anula: su clave de 50
+  dígitos, el código `01` (anula el documento de referencia) y la razón. El simulador de Hacienda rechaza una nota
+  de crédito sin referencia.
+- **Correo de cancelación** con el consecutivo y la clave de la nota de crédito.
+- **Consulta:** el botón **Factura** de Mis reservas muestra la factura con el aviso *Factura anulada* y los datos
+  de la nota de crédito. Si Hacienda no respondió, la consulta la reenvía.
+- **Reglas de la base:** solo las notas de crédito llevan referencia y una factura se anula una sola vez. Una
+  factura que Hacienda rechazó no tiene validez, así que no se anula.
 
 ## Demostraciones del bloque 2
 
@@ -663,17 +736,21 @@ simulador. La función `hotel.mantenimiento()` los recorta con esta política:
 | Llaves de idempotencia y tokens vencidos del simulador | Más de 7 días | Más de 7 días |
 | Solicitudes de huéspedes resueltas, con sus mensajes | Más de 90 días | Más de 30 días |
 | Imágenes de comprobantes de pago ya revisados (el registro se conserva) | Más de 90 días | Más de 30 días |
+| Avisos por correo ya enviados o con los intentos agotados | Más de 90 días | Más de 30 días |
 
-`pg_cron` la ejecuta en Supabase con dos tareas. La tabla incluye otras dos tareas programadas que no limpian la
-base: una libera las reservas no presentadas (ver *Liberación automática de las reservas no presentadas*) y la
-otra mueve la simulación de huéspedes (ver *Historial simulado*).
+`pg_cron` la ejecuta en Supabase con dos tareas. La tabla incluye las demás tareas programadas, que no limpian la
+base: liberan las reservas no presentadas, vencen las reservas en línea sin pagar, envían los avisos por correo
+(ver *Recepción*) y mueven la simulación de huéspedes (ver *Historial simulado*).
 
 | Tarea | Cuándo | Qué hace |
 |---|---|---|
 | `soluna-vigilar-ocupacion` | Cada hora (minuto 47) | Mide la base; si la ocupación es alta, limpia de inmediato |
 | `soluna-limpieza-diaria` | Todos los días a las 03:17 de Costa Rica | Aplica la retención normal y deja constancia en la bitácora |
 | `soluna-liberar-no-presentados` | Cada hora (minuto 5) | Cancela las reservas que se pagan al llegar cuya garantía venció |
+| `soluna-vencer-sin-pago` | Cada hora (minuto 35) | Cancela las reservas en línea que no se pagaron dentro del plazo |
+| `soluna-enviar-avisos` | Cada 15 minutos | Si hay avisos pendientes, pide a la API (con `pg_net`) que los envíe |
 | `soluna-simulacion` | Cada hora (minuto 20) | Registra la salida de los huéspedes simulados y limpia las habitaciones que dejaron |
+| `soluna-reponer-simulacion` | Todos los días a las 14:20 de Costa Rica | Si quedan 4 huéspedes simulados o menos, llega un lote nuevo |
 
 Los 365 días siguen el mínimo de 12 meses de conservación de la bitácora de PCI DSS 4.0 (requisito 10.5.1), y
 los 90 días, los 3 meses que esa norma pide mantener disponibles de inmediato. La ocupación alta es una medida
@@ -721,6 +798,12 @@ En el editor SQL de Supabase:
 `nuevo_lote` solo ocupa habitaciones libres para toda la estadía, en servicio y listas para huéspedes; si no hay
 suficientes, crea las que quepan. La API no puede ejecutar estas funciones: solo el administrador de la base y
 `pg_cron`.
+
+**Reposición automática:** la simulación se renueva sola. Todos los días a las 14:20 (hora de llegada), la tarea
+`soluna-reponer-simulacion` ejecuta `simulacion.reponer()`: si quedan 4 huéspedes simulados alojados o menos, llega
+un lote nuevo que completa 18 (cerca del 40 % de las 46 habitaciones), con salidas al azar en los 14 días
+siguientes. Así el historial crece en ciclos de unas dos semanas sin intervención. Para cambiar el umbral o el
+tamaño del lote: `SELECT simulacion.reponer(minimo, cantidad, dias);`.
 
 ## Despliegue en Vercel
 
@@ -955,7 +1038,7 @@ los clientes simulados inician sesión una sola vez y la prueba no pide tokens d
 | GET | `/api/disponibilidad` | Público |
 | POST | `/api/reservas` | Cliente, recepcionista, gerente. El personal indica `canal` (`recepcion` o `telefono`) y `telefono_huesped`, obligatorio por teléfono |
 | GET | `/api/reservas` | Cliente (solo las suyas), recepcionista, gerente |
-| POST | `/api/reservas/{codigo}/cancelar` | Dueño de la reserva, recepcionista, gerente |
+| POST | `/api/reservas/{codigo}/cancelar` | Dueño de la reserva, recepcionista, gerente; si estaba facturada, emite la nota de crédito |
 | GET | `/api/habitaciones` | Personal del hotel |
 | PATCH | `/api/habitaciones/{id}/limpieza` | Limpieza, recepcionista, gerente |
 | GET/POST | `/api/usuarios` | Gerente |
@@ -971,6 +1054,8 @@ los clientes simulados inician sesión una sola vez y la prueba no pide tokens d
 | POST | `/api/resenas` | Cuenta activa con una reservación propia ya cumplida (una reseña por reservación) |
 | GET | `/api/gestion/tablero` | Recepcionista, gerente: situación de cada habitación hoy e indicadores del día |
 | POST | `/api/gestion/liberar-no-presentados` | Recepcionista, gerente: libera ya las reservas con la garantía vencida (lo mismo que `pg_cron` cada hora) |
+| POST | `/api/gestion/vencer-sin-pago` | Recepcionista, gerente: cancela ya las reservas en línea con el plazo de pago vencido |
+| POST | `/api/avisos/enviar` | Sin sesión: envía los avisos por correo que dejaron las tareas automáticas (lo llama `pg_cron` con `pg_net`) |
 | GET | `/api/gestion/reservas` | Recepcionista, gerente: búsqueda y vistas de recepción (`vista`, `q`) |
 | GET | `/api/gestion/reservas/{codigo}` | Recepcionista, gerente: detalle con acciones posibles e historial |
 | GET | `/api/gestion/reservas/{codigo}/alternativas` | Recepcionista, gerente: habitaciones a las que se puede mover, con su total |
@@ -1053,7 +1138,7 @@ Además, Nginx publica `https://localhost/pasarela/tokens`, la única ruta del s
 
 ## Pruebas
 
-`api/tests` contiene 212 pruebas automáticas. Cubren:
+`api/tests` contiene 237 pruebas automáticas. Cubren:
 
 - Contraseñas con Argon2id.
 - Bloqueo de cuentas y token alterado.
@@ -1072,8 +1157,9 @@ Además, Nginx publica `https://localhost/pasarela/tokens`, la única ruta del s
 - Página de inicio: catálogo público y suscripción por correo (sin duplicados, correo inválido y acceso solo de gerencia).
 - Simulador protegido (fase 2): panel, OTA y comprobantes exigen la llave; sin documentación pública.
 - Correo real (fase 4): TLS verificado, sin contraseña en claro, sin envíos a dominios de prueba y tope de bienvenidas.
-- Reseñas verificadas: sin sesión, código ajeno o inexistente, estadía futura, cancelada o sin pagar, reseña
-  repetida, huésped que crea su cuenta después de reservar, datos inválidos y permisos de la base.
+- Reseñas verificadas: sin sesión, código ajeno o inexistente, estadía futura, cancelada, sin pagar o sin ingreso
+  registrado, estadía en curso que ya llegó a su salida, reseña repetida, huésped que crea su cuenta después de
+  reservar, datos inválidos y permisos de la base.
 - Recepción: permisos por rol, vistas y búsqueda (con comodines escapados), el ciclo de un día (habitación
   ocupada, salida, habitación sucia, limpieza e ingreso), ingresos rechazados, llegada atrasada, salida
   anticipada que libera noches, cambios de habitación, fechas y personas con total recalculado, traslape al
@@ -1101,6 +1187,14 @@ Además, Nginx publica `https://localhost/pasarela/tokens`, la única ruta del s
   titular, tarjeta bloqueada mientras se revisa, bandeja y archivo solo para recepción y gerencia, aceptación con
   pago, confirmación y factura, rechazo con motivo y reenvío, cancelación con el comprobante pendiente o ya
   pagado, retención de las imágenes y permisos de la base.
+- Vencimiento y avisos: plazo de 24 horas visible en la reserva, plazo detenido con un comprobante en revisión y
+  renovado al rechazarlo (con la hora límite en el correo), qué vence y qué no, reserva que se está pagando
+  (fila bloqueada) que no se cancela, constancia en la bitácora, correo de reserva liberada y de reserva
+  vencida enviado una sola vez, reintentos hasta agotarse, dominios de prueba omitidos, permisos de la base y
+  retención de los avisos.
+- Notas de crédito: consecutivo propio tipo 03, mismo monto y referencia a la factura que recibe Hacienda,
+  correo, consulta de la factura anulada, reserva pagada por SINPE Móvil, sin factura no hay nota, factura
+  rechazada que no se anula, simulador que exige la referencia y reglas de la base.
 - Mantenimiento de la base: retención de un año, recorte a 90 días con ocupación alta, vigilancia sin efectos
   con ocupación normal, limpieza de idempotencia, función vedada a la API y límites de tiempo por consulta.
 
@@ -1174,7 +1268,8 @@ docker compose logs simulador        # cambie "simulador" por el servicio que fa
 - [x] **Bloque 4:** respaldos automáticos de Supabase, nodo de contingencia, simulacro y regreso a la nube.
 - [x] **Bloque 4 (carga):** prueba de carga con Locust contra Docker y Vercel.
 - [x] **Bloque 5:** red en Packet Tracer (configuraciones y guía).
-- [ ] **Bloque 6:** diagramas.
+- [x] **Bloque 6:** diagramas de arquitectura en la nube, despliegue en Docker, ciclo de la reserva, flujo de pago y
+  tareas automáticas.
 
 ## Estructura
 
@@ -1195,8 +1290,10 @@ hotel-soluna/
 ├── simulador/            pasarela de pago, Hacienda y OTA simuladas
 ├── pruebas-nube/         prueba de punta a punta contra Vercel
 ├── carga/                prueba de carga con Locust (carga.sh la ejecuta)
+├── red/                  red del hotel en Packet Tracer (configuraciones, guía y generadores)
 ├── docs/                 arquitectura en la nube
-│   └── diagramas/        modelos ER y relacional (PNG, SVG y draw.io)
+│   ├── diagramas/        arquitectura, despliegue, flujos, modelos de datos y red (PNG, SVG y draw.io)
+│   └── herramientas/     diagramas.py: genera los diagramas del bloque 6
 └── api/
     ├── Dockerfile
     ├── requirements.txt
