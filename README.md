@@ -51,6 +51,7 @@ https://app.diagrams.net):
 | `tareas-automaticas` | Tareas de `pg_cron`, avisos por correo con `pg_net` y la simulación del historial |
 | `modelo-er` y `modelo-relacional` | Modelo de datos: entidad-relación (notación de Chen) y tablas con columnas, claves y restricciones |
 | `red-hotel` | Topología de la red del hotel (bloque 5, explicada en [`red/README.md`](red/README.md)) |
+| `red-packet-tracer` | Vista de armado en Packet Tracer: áreas, modelos, puertos, cables y orden de pasos (bloque 5) |
 
 Para entender el código por dentro (capas de la API, recorrido de una solicitud, dónde vive cada regla y cómo
 agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
