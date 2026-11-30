@@ -5,7 +5,7 @@ Rutas:
   POST /api/reservas                    crea una reserva (cliente, recepción o gerencia).
   GET  /api/reservas                    lista de reservas (el cliente solo ve las suyas).
   GET  /api/reservas/{codigo}           una reserva.
-  POST /api/reservas/{codigo}/cancelar  cancela y, si estaba pagada, reembolsa.
+  POST /api/reservas/{codigo}/cancelar  cancela y, si estaba pagada, reembolsa y emite la nota de crédito.
 
 Estados de una reserva: pendiente_pago (reserva en línea sin pagar),
 confirmada, en_curso, finalizada y cancelada. Una reserva de recepción nace
@@ -24,8 +24,9 @@ habitación, el monto con IVA a pagar a su llegada y la garantía: la
 habitación y la tarifa se conservan hasta las 17:00 del día de entrada.
 Después, si no se presentó y no pagó un adelanto, la reserva se libera sola
 (función liberar_no_presentados() de la base, que pg_cron ejecuta cada
-hora) y la estadía depende de la disponibilidad. En las reservas por teléfono, el teléfono de
-contacto es obligatorio.
+hora), el huésped recibe un aviso por correo y la estadía depende de la
+disponibilidad. En las reservas por teléfono, el teléfono de contacto es
+obligatorio.
 
 Regla contra la sobreventa: la base de datos (restricción "sin_traslape")
 impide dos reservas activas de la misma habitación con fechas traslapadas,

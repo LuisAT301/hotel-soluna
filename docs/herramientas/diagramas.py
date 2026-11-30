@@ -32,6 +32,7 @@ ACTOR = {"persona": "#D9730D", "sistema": "#1E7F5C", "nube": "#0B3954"}
 
 
 def esc(texto):
+    """Escapa el texto para usarlo dentro de un atributo XML (también las comillas dobles)."""
     return escape(texto, {'"': "&quot;"})
 
 
@@ -39,15 +40,18 @@ class Diagrama:
     """Lienzo con zonas, cajas, flechas y textos que se escribe a la vez en SVG y en draw.io."""
 
     def __init__(self, nombre, titulo, ancho, alto):
+        """Prepara un lienzo vacío: nombre del archivo, título, tamaño en píxeles y las listas de salida."""
         self.nombre, self.titulo, self.ancho, self.alto = nombre, titulo, ancho, alto
         self.svg, self.cel, self.cajas, self.n = [], [], {}, 0
 
     def _id(self):
+        """Identificador correlativo para cada celda de draw.io (c1, c2, ...)."""
         self.n += 1
         return f"c{self.n}"
 
     # ---- elementos ----
     def zona(self, x, y, w, h, titulo, relleno="#F7F5F0", borde="#C9C2B3"):
+        """Rectángulo punteado con título que agrupa cajas (un proveedor, una red, un equipo)."""
         self.svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="{relleno}" stroke="{borde}" '
                         f'stroke-dasharray="6 4"/><text x="{x + 14}" y="{y + 22}" font-size="14" font-weight="700" '
                         f'fill="{SUAVE}">{escape(titulo)}</text>')
@@ -88,6 +92,7 @@ class Diagrama:
         self.cajas[clave] = (x, y, w, h, id_)
 
     def punto(self, clave, lado, desplazamiento=0):
+        """Punto medio del lado indicado de una caja, corrido ``desplazamiento`` píxeles a lo largo del lado."""
         x, y, w, h, _ = self.cajas[clave]
         return {"arriba": (x + w / 2 + desplazamiento, y), "abajo": (x + w / 2 + desplazamiento, y + h),
                 "izq": (x, y + h / 2 + desplazamiento), "der": (x + w, y + h / 2 + desplazamiento)}[lado]
@@ -126,6 +131,7 @@ class Diagrama:
             self._etiqueta(etiqueta, en or self._medio(p))
 
     def texto(self, x, y, contenido, tamano=11, color=GRIS, negrita=False, ancla="start", fondo=False):
+        """Texto suelto; con ``fondo`` lleva un recuadro blanco para leerse sobre las líneas."""
         peso = ' font-weight="700"' if negrita else ""
         if fondo:
             w = len(contenido) * tamano * 0.6 + 8
@@ -151,6 +157,7 @@ class Diagrama:
 
     # ---- auxiliares ----
     def _linea(self, p, color, punteada, doble, flecha=True, grosor=1.6):
+        """Dibuja la polilínea en el SVG (con punta de flecha en el extremo final) y recuerda su color."""
         ruta = " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
         guiones = ' stroke-dasharray="6 4"' if punteada else ""
         marcas = f' marker-end="url(#f{color[1:]})"' if flecha else ""
@@ -161,11 +168,13 @@ class Diagrama:
 
     @staticmethod
     def _medio(p):
+        """Centro del tramo más largo de la ruta: ahí se coloca la etiqueta por omisión."""
         tramos = list(zip(p, p[1:]))
         (x1, y1), (x2, y2) = max(tramos, key=lambda t: abs(t[1][0] - t[0][0]) + abs(t[1][1] - t[0][1]))
         return (x1 + x2) / 2, (y1 + y2) / 2
 
     def _etiqueta(self, texto, en, ancho=None):
+        """Etiqueta de una flecha (una o varias líneas) sobre un recuadro blanco."""
         xm, ym = en
         lineas = texto.split("\n")
         w = ancho or max(len(l) for l in lineas) * 6.3 + 10
@@ -177,6 +186,7 @@ class Diagrama:
                             f'fill="{TINTA}">{escape(l)}</text>')
 
     def guardar(self, carpeta):
+        """Escribe el SVG (con las puntas de flecha de cada color usado) y el archivo de draw.io."""
         self.texto(self.ancho - 20, self.alto - 12, f"Hotel Soluna · {self.titulo} · bloque 6", 11, "#8A8A8A",
                    ancla="end")
         marcadores = "".join(
@@ -201,6 +211,7 @@ class Diagrama:
 # 1. Arquitectura en la nube
 # =====================================================================
 def arquitectura_nube():
+    """Usuarios, Vercel, Supabase, proveedores externos y el nodo local, con sus comunicaciones."""
     d = Diagrama("arquitectura-nube", "arquitectura en la nube", 1680, 1100)
     d.texto(20, 34, "Arquitectura en la nube del Hotel Soluna", 20, TINTA, True)
     d.texto(20, 56, "Componentes, proveedores y comunicaciones. Todas las conexiones viajan cifradas (HTTPS o TLS).", 12)
@@ -283,6 +294,7 @@ def arquitectura_nube():
 # 2. Despliegue en Docker
 # =====================================================================
 def despliegue_docker():
+    """Contenedores del docker-compose.yml en sus dos redes, más los respaldos del bloque 4."""
     d = Diagrama("despliegue-docker", "despliegue en Docker", 1600, 1000)
     d.texto(20, 34, "Despliegue del prototipo en Docker Compose", 20, TINTA, True)
     d.texto(20, 56, "Un solo equipo con Docker: contenedores, redes, puertos publicados, volúmenes y secretos.", 12)
@@ -342,6 +354,7 @@ def despliegue_docker():
 # 3. Ciclo de vida de una reserva
 # =====================================================================
 def ciclo_reserva():
+    """Diagrama de estados de la reserva: quién o qué la lleva de un estado a otro."""
     d = Diagrama("ciclo-reserva", "ciclo de vida de una reserva", 1600, 860)
     d.texto(20, 34, "Ciclo de vida de una reserva", 20, TINTA, True)
     d.texto(20, 56, "Estados (columna estado de la tabla reservas) y qué los cambia. Naranja: una persona; verde "
@@ -395,6 +408,7 @@ def ciclo_reserva():
 # 4. Flujo de pago (diagrama de secuencia)
 # =====================================================================
 def flujo_pago():
+    """Diagrama de secuencia: participantes en columnas y mensajes de arriba abajo."""
     participantes = [("Navegador", "cliente", "persona"), ("Pasarela", "simulador", "vercel"), ("API", "Vercel", "vercel"),
                      ("Hacienda", "simulador", "vercel"), ("Base de datos", "Supabase", "supabase"),
                      ("Recepción", "panel del personal", "persona"), ("Correo", "Brevo", "externo")]
@@ -414,6 +428,7 @@ def flujo_pago():
     inicio = len(d.svg)                          # las líneas de vida se insertan aquí, detrás de todo
 
     def msj(de, a, texto, respuesta=False):
+        """Agrega un mensaje (flecha horizontal con su texto) en la siguiente fila; ``respuesta`` lo dibuja punteado."""
         y[0] += 36
         x1, x2 = xs[de], xs[a]
         ajuste = 6 if x2 > x1 else -6
@@ -421,6 +436,7 @@ def flujo_pago():
         d.texto((x1 + x2) / 2, y[0] - 6, texto, 11, TINTA, ancla="middle", fondo=True)
 
     def seccion(texto):
+        """Banda gris con el título de una parte del flujo."""
         y[0] += 46
         d.rect(20, y[0] - 22, ancho - 40, 30, "#F7F5F0", "#C9C2B3")
         d.texto(32, y[0] - 2, texto, 13, SUAVE, True)
@@ -474,6 +490,7 @@ def flujo_pago():
 # 5. Tareas automáticas
 # =====================================================================
 def tareas_automaticas():
+    """Tareas de pg_cron, la cola de avisos y el envío de correos a través de la API."""
     d = Diagrama("tareas-automaticas", "tareas automáticas", 1640, 920)
     d.texto(20, 34, "Tareas automáticas en Supabase", 20, TINTA, True)
     d.texto(20, 56, "pg_cron ejecuta funciones de la base; lo que necesita correo vuelve a la API con pg_net. Horas de "

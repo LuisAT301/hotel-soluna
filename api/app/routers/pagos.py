@@ -9,7 +9,11 @@ Recorrido de un pago:
 
 Rutas:
   POST /api/reservas/{codigo}/pago      cobra con el token y confirma la reserva.
-  GET  /api/reservas/{codigo}/factura   la factura de la reserva (reintenta Hacienda si está pendiente).
+  GET  /api/reservas/{codigo}/factura   la factura de la reserva y, si se canceló, la nota de crédito que la
+                                        anula (reintenta Hacienda si alguna sigue pendiente).
+
+La cancelación con reembolso y nota de crédito está en reservas.py
+(POST /api/reservas/{codigo}/cancelar).
 """
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status

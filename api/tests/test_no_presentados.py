@@ -188,6 +188,7 @@ def test_el_correo_anuncia_la_liberacion_o_la_explica():
     limite = datetime(2026, 12, 20, 17, tzinfo=config.ZONA_HORARIA)
 
     def reserva(creada_en):
+        """Reserva por teléfono en memoria (sin guardarla), creada en el momento indicado."""
         return Reserva(canal="telefono", estado="confirmada", fecha_entrada=dia, fecha_salida=dia + timedelta(days=1),
                        total=Decimal("100.00"), creada_en=creada_en)
 

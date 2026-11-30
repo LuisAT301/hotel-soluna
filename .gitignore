@@ -10,6 +10,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+# Base de pruebas local (contraseñas al azar; ver README, sección Pruebas)
+.pruebas/
 
 # Respaldos generados en la demostración
 respaldos/

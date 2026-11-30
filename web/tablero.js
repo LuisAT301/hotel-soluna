@@ -27,6 +27,7 @@ const SITUACIONES = {
 let ultimaCargaTablero = 0;
 let filtroTablero = null;
 
+// Formatos breves del tablero: día y mes de una fecha, y hora de la última actualización
 const fechaDiaMes = (iso) => iso.split('-').reverse().slice(0, 2).join('/');   // AAAA-MM-DD a DD/MM
 const horaCorta = (fecha) => fecha.toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
 

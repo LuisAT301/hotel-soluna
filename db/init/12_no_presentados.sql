@@ -11,6 +11,8 @@
 --
 -- En Supabase la ejecuta pg_cron cada hora (ver supabase/migrations); la
 -- API también la llama cuando recepción pulsa "Liberar no presentados".
+-- 14_avisos_y_vencimientos.sql la reemplaza con las mismas reglas y le
+-- agrega el aviso por correo al huésped.
 -- Si cambia este archivo, actualice también supabase/migrations.
 -- =====================================================================
 CREATE FUNCTION liberar_no_presentados(hora_garantia integer DEFAULT 17)

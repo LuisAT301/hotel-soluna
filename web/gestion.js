@@ -50,7 +50,9 @@ const SIN_RESULTADOS = {
 let vistaRecepcion = 'llegadas';
 let gestionActual = null;
 
+// Hoy en formato AAAA-MM-DD, para compararlo con las fechas que envía la API
 const hoyISO = () => fechaISO(new Date());
+// Hora de garantía como en los correos: 17 da "5:00 p. m."
 const horaGarantia = (h = HORA_GARANTIA) => `${h % 12 || 12}:00 ${h < 12 ? 'a. m.' : 'p. m.'}`;
 
 /** Etiqueta de la garantía de una reserva que se paga al llegar: vencida, o hasta qué hora de hoy. */
@@ -60,6 +62,7 @@ function etiquetaGarantia(r) {
   if (r.fecha_entrada === hoyISO()) return el('span', { clase: 'estado pendiente' }, `Garantía hasta las ${horaGarantia()}`);
   return null;
 }
+// Noches de la estadía: días entre la entrada y la salida (86 400 000 ms por día)
 const noches = (r) => Math.round((new Date(r.fecha_salida) - new Date(r.fecha_entrada)) / 86400000);
 
 // ---------------------------------------------------------------------

@@ -90,6 +90,7 @@ def vlans_de_acceso(ids):
 
 
 def final():
+    """Cierre de cada archivo: sale del modo de configuración y guarda la configuración en el equipo."""
     return "!\nend\nwrite memory\n"
 
 
@@ -328,6 +329,7 @@ archivos["SW-NUCLEO"] = nucleo + final()
 # Switches de acceso (3560-24PS: dan energia PoE a telefonos)
 # ---------------------------------------------------------------------
 def acceso(nombre, ip_gestion, vlans, puertos, usados, proposito):
+    """Configuración completa de un switch de acceso: VLAN, troncales LACP, puertos de usuario y seguridad de capa 2."""
     lista = ",".join(map(str, vlans))
     snooping = ",".join(str(v) for v in vlans if v in (10, 20, 30, 50, 60, 80))
     t = CABECERA.format(equipo=nombre, modelo="3560-24PS", proposito=proposito) + \

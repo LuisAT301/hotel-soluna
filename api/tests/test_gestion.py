@@ -94,6 +94,7 @@ def test_vistas_de_recepcion(cliente_http, admin_db, recepcion):
     reserva_bd(admin_db, "SOL-CANCE1", dia, dia + timedelta(days=1), "cancelada", habitacion_id=H101)
 
     def codigos(vista):
+        """Códigos de las reservas que devuelve la vista de recepción indicada."""
         r = cliente_http.get(f"/api/gestion/reservas?vista={vista}", headers=recepcion)
         assert r.status_code == 200, r.text
         return {x["codigo"] for x in r.json()}

@@ -337,6 +337,11 @@ class Comprobante(Base):
 # El último comprobante de la reserva (su estado y, si se rechazó, el motivo), para que la lista de
 # reservas muestre "en revisión" o "rechazado" sin consultas adicionales
 def _del_ultimo_comprobante(columna):
+    """Columna calculada de la reserva con el valor de ``columna`` en su comprobante más reciente.
+
+    Es una subconsulta correlacionada (una por reserva, dentro del mismo SELECT): devuelve None si la
+    reserva no tiene comprobantes.
+    """
     return column_property(
         select(columna).where(Comprobante.reserva_id == Reserva.id)
         .order_by(Comprobante.id.desc()).limit(1).correlate_except(Comprobante).scalar_subquery())

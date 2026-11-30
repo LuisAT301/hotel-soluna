@@ -1,2 +1,4 @@
+# Dependencias para ejecutar las pruebas automáticas (no se instalan en la imagen de la API ni en Vercel).
+# Incluye las de la API y agrega pytest. Uso: pip install -r requirements-dev.txt
 -r requirements.txt
 pytest==9.2.0

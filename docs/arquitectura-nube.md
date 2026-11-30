@@ -2,7 +2,9 @@
 
 Este documento describe cómo se desplegó el sistema del Hotel Soluna en servicios de nube pública, qué
 decisiones de diseño exigió ese traslado y qué límites conserva la solución. Complementa al README, que
-explica cómo ejecutar el prototipo, y a los diagramas del bloque 6.
+explica cómo ejecutar el prototipo, y a los diagramas del bloque 6 (`docs/diagramas/`): arquitectura en la
+nube, despliegue en Docker, ciclo de vida de la reserva, flujo de pago y tareas automáticas. La guía del código
+(`docs/guia-del-codigo.md`) explica cómo está organizado el programa por dentro.
 
 ## 1. Propósito y alcance
 
@@ -92,6 +94,13 @@ electrónica, la de la cuenta final, con una línea por concepto. Las líneas qu
 modo que, si Hacienda no responde, se reenvían idénticas más tarde. Cargos, pagos y facturas no se borran ni se
 editan: un error se corrige con una anulación que deja rastro.
 
+Ese mismo principio rige la cancelación de una reserva ya facturada. El pago se devuelve y la factura no se
+borra: la anula una nota de crédito electrónica (tipo de comprobante 03), con su propia numeración y la
+referencia a la factura, como exige el régimen de comprobantes electrónicos de Hacienda. Los pagos por SINPE
+Móvil o transferencia, que ninguna pasarela confirma, siguen un camino paralelo: el cliente envía el
+comprobante, recepción lo revisa y, al aceptarlo, el sistema registra el pago y emite la factura igual que con
+una tarjeta. El diagrama `flujo-pago` muestra las tres secuencias.
+
 ## 5. Decisiones de diseño
 
 **Funciones sin estado.** En Vercel cada solicitud puede atenderla una instancia distinta, y las instancias
@@ -112,6 +121,14 @@ Para el navegador todo proviene del mismo dominio. Así, la política de segurid
 **Correo dentro de la solicitud.** En Docker el correo se envía después de responder al usuario. En una
 función sin servidor, el trabajo posterior a la respuesta puede quedar congelado, así que en Vercel el envío
 ocurre antes de responder. Si Brevo falla, el error queda registrado y la reserva no se pierde.
+
+**Correos de las tareas automáticas.** Las tareas que ejecuta la propia base (sección 8.1) cancelan reservas
+sin que intervenga la API, pero la base no conoce el servidor de correo ni debe guardar sus claves. Por eso
+cada tarea deja un aviso en la tabla `avisos_correo`, dentro de la misma transacción que cancela la reserva, y
+la base pide a la API, mediante `pg_net`, que lo redacte y lo envíe. Es una variante del patrón de bandeja de
+salida (*outbox*): el aviso no se pierde aunque el correo falle, la API lo toma una sola vez aunque haya varias
+instancias (`FOR UPDATE SKIP LOCKED`) y lo reintenta hasta cinco veces. La ruta que los envía no exige sesión,
+porque solo puede enviar lo que la base ya decidió y no devuelve datos personales.
 
 **Proveedores separados.** La pasarela, Hacienda y la OTA representan empresas distintas del hotel. Por eso
 se despliegan en un proyecto propio, con su propio usuario de base de datos, y se comunican con la API solo
@@ -215,6 +232,14 @@ la API porque las funciones de Vercel solo se ejecutan cuando llega una petició
 habitación quedaría bloqueada hasta que alguien abriera el panel. El botón de recepción llama a la misma
 función, de modo que el proceso automático y el manual no pueden divergir.
 
+La misma lógica se aplica a las reservas en línea que nunca se pagan, que de otro modo bloquearían la
+habitación indefinidamente. En el minuto 35 de cada hora, `hotel.vencer_reservas_sin_pago()` cancela las que
+superaron el plazo de 24 horas, contado desde su creación o desde el último rechazo de un comprobante; mientras
+un comprobante espera revisión, el plazo no corre. La función salta las reservas cuya fila está bloqueada por
+un pago en curso y vuelve a verificar el plazo con la fila ya bloqueada, de modo que nunca cancela una reserva
+que se acaba de pagar. Ambas tareas avisan al huésped por correo mediante la bandeja de salida descrita en la
+sección 5, cuyos avisos ya resueltos el mantenimiento depura a los 90 días.
+
 La carga de consultas se acota de otra forma: la API y el simulador tienen un límite de 15 s por consulta y de
 60 s para una transacción inactiva, en lugar de los minutos que permite PostgreSQL por omisión. Así, una
 consulta defectuosa no puede acaparar la capacidad compartida del plan gratuito.
@@ -235,7 +260,7 @@ factura aceptada, pago repetido, cancelación con reembolso, protección del pan
 servicios, el registro en Hacienda y el aviso firmado de la OTA. Cancela al final las reservas que crea.
 
 En su ejecución del 18 de noviembre de 2026 aprobó las 19 comprobaciones, con una mediana de 227 ms y un
-máximo de 605 ms por paso. Las 212 pruebas automáticas de `api/tests` cubren, además, los casos que no
+máximo de 605 ms por paso. Las 237 pruebas automáticas de `api/tests` cubren, además, los casos que no
 conviene provocar en producción, como la caída de la pasarela o avisos alterados.
 
 ### 9.1. Prueba de carga

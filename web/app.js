@@ -2,6 +2,22 @@
 // Hotel Soluna: interfaz web del prototipo
 // JavaScript sin librerías. Todo el texto que viene de la API se inserta
 // con textContent (nunca con innerHTML) para evitar inyección de código.
+//
+// El sitio es una sola página (index.html) que carga seis archivos, en este
+// orden y con "defer" (se ejecutan cuando el HTML ya está listo):
+//   app.js           base común: sesión, llamadas a la API (api), utilidades
+//                    (el, tabla, avisar, intentar), página de inicio,
+//                    búsqueda, reservas, pago con tarjeta, factura y reseñas.
+//   gestion.js       recepción: vistas, búsqueda, gestión de una reserva
+//                    (ingreso, salida, cambios), nueva reserva y botones de
+//                    liberar no presentados y vencer sin pagar.
+//   tablero.js       tablero de habitaciones (situación de cada una hoy).
+//   solicitudes.js   chat entre huéspedes alojados y el personal.
+//   cuenta.js        cuenta de la habitación, catálogo de servicios y "Mi cuenta".
+//   comprobantes.js  pago por SINPE Móvil o transferencia y bandeja de recepción.
+// Todos comparten el ámbito global: los demás archivos usan las funciones y
+// constantes de app.js, y app.js llama a las de los demás solo dentro de
+// funciones (cuando ya están cargados).
 // =====================================================================
 'use strict';
 
@@ -157,6 +173,7 @@ function avisar(mensaje, tipo = 'exito') {
 
 // Conversión de fechas: el formulario usa AAAA-MM-DD y la interfaz muestra DD/MM/AAAA
 const fechaISO = (fecha) => fecha.toLocaleDateString('en-CA'); // AAAA-MM-DD en hora local
+// AAAA-MM-DD a DD/MM/AAAA, sin pasar por Date (evita corrimientos de un día por la zona horaria)
 const fechaCorta = (iso) => iso.split('-').reverse().join('/');
 
 // Ejecuta una acción mostrando cualquier error en el aviso

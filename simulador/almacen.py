@@ -26,6 +26,7 @@ class Memoria:
     """Estado en diccionarios de Python: rápido y suficiente para una sola copia (Docker)."""
 
     def __init__(self) -> None:
+        """Crea los diccionarios vacíos; se pierden al reiniciar el contenedor."""
         self.tokens: dict[str, dict] = {}
         self.cobros: dict[str, dict] = {}
         self.idempotencia: dict[str, dict] = {}
@@ -46,6 +47,7 @@ class Memoria:
 
     # --- idempotencia de cobros
     def obtener_idempotencia(self, llave: str) -> dict | None:
+        """Respuesta ya dada a esa llave de idempotencia, o None si es la primera vez."""
         return self.idempotencia.get(llave)
 
     def guardar_idempotencia(self, llave: str, huella: str, respuesta: dict) -> None:
@@ -54,9 +56,11 @@ class Memoria:
 
     # --- cobros y reembolsos
     def guardar_cobro(self, cobro: dict) -> None:
+        """Guarda una copia del cobro, indexada por su número de transacción."""
         self.cobros[cobro["transaccion"]] = dict(cobro)
 
     def obtener_cobro(self, transaccion: str) -> dict | None:
+        """Copia del cobro (para que quien la reciba no altere el original), o None."""
         cobro = self.cobros.get(transaccion)
         return dict(cobro) if cobro else None
 
@@ -69,23 +73,29 @@ class Memoria:
         return True
 
     def listar_cobros(self) -> list[dict]:
+        """Todos los cobros, para el panel del simulador."""
         return list(self.cobros.values())
 
     # --- Hacienda
     def obtener_comprobante(self, clave: str) -> dict | None:
+        """Comprobante y respuesta de Hacienda guardados con esa clave, o None."""
         return self.comprobantes.get(clave)
 
     def guardar_comprobante(self, clave: str, comprobante: dict, respuesta: dict) -> None:
+        """Guarda el comprobante solo la primera vez: una clave repetida conserva la respuesta original."""
         self.comprobantes.setdefault(clave, {"comprobante": comprobante, "respuesta": respuesta})
 
     def listar_respuestas_hacienda(self) -> list[dict]:
+        """Respuestas de Hacienda, para el panel del simulador."""
         return [c["respuesta"] for c in self.comprobantes.values()]
 
     # --- OTA
     def guardar_aviso(self, resultado: dict) -> None:
+        """Anota el resultado de un aviso enviado a la API como si fuera la OTA."""
         self.avisos.append(resultado)
 
     def listar_avisos(self) -> list[dict]:
+        """Avisos de la OTA enviados, para el panel del simulador."""
         return list(self.avisos)
 
 
@@ -100,6 +110,7 @@ class BaseDatos:
     """
 
     def __init__(self, **conexion) -> None:
+        """Recibe los datos de conexión (host, puerto, usuario...); no abre ninguna conexión todavía."""
         import psycopg  # solo hace falta en este modo
         from psycopg.types.json import Jsonb
         self._psycopg = psycopg
@@ -124,6 +135,7 @@ class BaseDatos:
 
     # --- tokens de un solo uso
     def guardar_token(self, token: str, datos: dict, minutos: int) -> None:
+        """Guarda el token con su vencimiento absoluto (UTC), válido para cualquier instancia."""
         vence = datetime.now(timezone.utc) + timedelta(minutes=minutos)
         # De paso se limpian los tokens vencidos, para que la tabla no crezca sin fin
         self._ejecutar("DELETE FROM simulador.tokens WHERE vence < now()")
@@ -132,27 +144,32 @@ class BaseDatos:
 
     def tomar_token(self, token: str) -> dict | None:
         # DELETE ... RETURNING es atómico: dos cobros simultáneos no pueden usar el mismo token
+        """Borra el token y devuelve sus datos en una sola sentencia; None si no existe o venció."""
         fila = self._ejecutar("DELETE FROM simulador.tokens WHERE token = %s AND vence >= now() RETURNING datos",
                               (token,), una=True)
         return fila[0] if fila else None
 
     # --- idempotencia de cobros
     def obtener_idempotencia(self, llave: str) -> dict | None:
+        """Huella y respuesta guardadas para la llave, o None si es la primera vez."""
         fila = self._ejecutar("SELECT huella, respuesta FROM simulador.idempotencia WHERE llave = %s",
                               (llave,), una=True)
         return {"huella": fila[0], "respuesta": fila[1]} if fila else None
 
     def guardar_idempotencia(self, llave: str, huella: str, respuesta: dict) -> None:
+        """Guarda la respuesta; si otra instancia ya la guardó, conserva la primera (ON CONFLICT)."""
         self._ejecutar("INSERT INTO simulador.idempotencia (llave, huella, respuesta) VALUES (%s, %s, %s) "
                        "ON CONFLICT (llave) DO NOTHING", (llave, huella, self._Jsonb(respuesta)))
 
     # --- cobros y reembolsos
     def guardar_cobro(self, cobro: dict) -> None:
+        """Guarda el cobro sin el campo de reembolso, que tiene su propia columna."""
         datos = {k: v for k, v in cobro.items() if k != "reembolso"}
         self._ejecutar("INSERT INTO simulador.cobros (transaccion, datos) VALUES (%s, %s) "
                        "ON CONFLICT (transaccion) DO NOTHING", (cobro["transaccion"], self._Jsonb(datos)))
 
     def obtener_cobro(self, transaccion: str) -> dict | None:
+        """El cobro con su reembolso (si lo tuvo), o None."""
         fila = self._ejecutar("SELECT datos, reembolso FROM simulador.cobros WHERE transaccion = %s",
                               (transaccion,), una=True)
         if not fila:
@@ -160,16 +177,19 @@ class BaseDatos:
         return {**fila[0], **({"reembolso": fila[1]} if fila[1] else {})}
 
     def marcar_reembolso(self, transaccion: str, reembolso: str) -> bool:
+        """Anota el reembolso solo si no había uno: la condición del UPDATE evita reembolsar dos veces."""
         filas = self._ejecutar("UPDATE simulador.cobros SET reembolso = %s "
                                "WHERE transaccion = %s AND reembolso IS NULL", (reembolso, transaccion))
         return filas == 1
 
     def listar_cobros(self) -> list[dict]:
+        """Todos los cobros en orden de llegada, para el panel del simulador."""
         filas = self._ejecutar("SELECT datos, reembolso FROM simulador.cobros ORDER BY creado_en", todas=True)
         return [{**d, **({"reembolso": r} if r else {})} for d, r in filas]
 
     # --- Hacienda
     def obtener_comprobante(self, clave: str) -> dict | None:
+        """Comprobante y respuesta de Hacienda guardados con esa clave, o None."""
         fila = self._ejecutar("SELECT comprobante, respuesta FROM simulador.comprobantes WHERE clave = %s",
                               (clave,), una=True)
         return {"comprobante": fila[0], "respuesta": fila[1]} if fila else None
@@ -181,12 +201,15 @@ class BaseDatos:
                        (clave, self._Jsonb(json.loads(json.dumps(comprobante, default=str))), self._Jsonb(respuesta)))
 
     def listar_respuestas_hacienda(self) -> list[dict]:
+        """Respuestas de Hacienda en orden de llegada, para el panel del simulador."""
         return [f[0] for f in self._ejecutar("SELECT respuesta FROM simulador.comprobantes ORDER BY creado_en",
                                              todas=True)]
 
     # --- OTA
     def guardar_aviso(self, resultado: dict) -> None:
+        """Anota el resultado de un aviso enviado a la API como si fuera la OTA."""
         self._ejecutar("INSERT INTO simulador.avisos_ota (resultado) VALUES (%s)", (self._Jsonb(resultado),))
 
     def listar_avisos(self) -> list[dict]:
+        """Avisos de la OTA enviados, en orden, para el panel del simulador."""
         return [f[0] for f in self._ejecutar("SELECT resultado FROM simulador.avisos_ota ORDER BY id", todas=True)]
