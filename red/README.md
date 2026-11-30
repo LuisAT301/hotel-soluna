@@ -30,6 +30,8 @@ extremo de cada cable, el tipo de cable y el orden de armado numerado.
 | `herramientas/generar_configuraciones.py` | Genera esas configuraciones desde una sola tabla de VLAN y direcciones |
 | `herramientas/diagrama.py` | Genera el diagrama en SVG y draw.io |
 | `herramientas/vista_packet_tracer.py` | Genera la vista de referencia para armar la red en Packet Tracer |
+| `herramientas/guia_word.js` | Genera la guía en Word con los comandos de cada equipo y el resumen de direcciones |
+| `Guia-configuracion-Packet-Tracer.docx` | Guía en Word: orden de configuración, comandos por equipo, verificaciones y direccionamiento IP |
 
 **Formato del archivo de Packet Tracer:** el `.pkt` es un formato propietario, así que la topología se arma a
 mano siguiendo esta guía (unos 45 equipos). Las configuraciones están escritas para Packet Tracer 9.0.1 y se
