@@ -45,7 +45,8 @@ GRANT SELECT ON comprobantes TO respaldo;
 
 -- ---------------------------------------------------------------------
 -- Mantenimiento: se agrega la retención de las imágenes de comprobantes
--- (reemplaza la función de 09_solicitudes.sql)
+-- (reemplaza la función de 09_solicitudes.sql; 14_avisos_y_vencimientos.sql
+-- la reemplaza otra vez para agregar los avisos por correo)
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION mantenimiento(solo_si_alta boolean DEFAULT false, limite_mb integer DEFAULT 500)
 RETURNS text

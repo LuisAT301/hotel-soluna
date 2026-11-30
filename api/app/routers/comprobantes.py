@@ -8,8 +8,11 @@ persona que revisa la cuenta del hotel. Recorrido:
   2. El cliente recibe un acuse por correo y el buzón de recepción, un aviso.
   3. Recepción revisa. Al aceptar, se registra el pago, se confirma la
      reserva y se emite la factura (correo de confirmación con la factura).
-     Al rechazar, se anota el motivo (correo con el motivo) y el cliente
-     puede enviar otro comprobante.
+     Al rechazar, se anota el motivo (correo con el motivo y el nuevo plazo)
+     y el cliente puede enviar otro comprobante.
+Plazo de pago: mientras un comprobante está en revisión, la reserva no
+vence; cada rechazo le da al cliente PLAZO_PAGO_HORAS más para pagar (ver
+plazo_pago en reservas.py y vencer_reservas_sin_pago en la base).
 Cada paso queda en la bitácora y en el historial de la reserva.
 
 Rutas:

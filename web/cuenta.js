@@ -22,6 +22,7 @@ const MODALIDADES = {
 let catalogoServicios = null;   // catálogo activo, se pide una vez por sesión
 let cuentaGestion = null;       // cuenta de la reserva abierta en el diálogo de gestión
 
+// Formatos de la cuenta: montos en dólares y fecha con hora corta (por ejemplo, 30/11/26, 14:05)
 const usd = (monto) => dinero.format(Number(monto));
 const fechaHora = (iso) => new Date(iso).toLocaleString('es-CR', { dateStyle: 'short', timeStyle: 'short' });
 

@@ -71,6 +71,7 @@ def requiere_rol(*roles: str):
     """
 
     def verificar(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
+        """Dependencia que FastAPI ejecuta en cada solicitud: deja pasar solo a los roles indicados."""
         if usuario.rol not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Su rol no tiene permiso para esta acción")
         return usuario

@@ -33,6 +33,8 @@ CREATE INDEX pagos_reserva_idx ON pagos (reserva_id);
 -- Facturas electrónicas enviadas al simulador de Hacienda
 -- La clave numérica (50 dígitos) y el consecutivo (20 dígitos) siguen el
 -- formato de los comprobantes electrónicos de Costa Rica.
+-- 11_cuentas.sql agrega el concepto (hospedaje o cuenta final) y
+-- 15_notas_credito.sql, las notas de crédito que anulan una factura.
 -- ---------------------------------------------------------------------
 CREATE SEQUENCE consecutivo_factura;
 

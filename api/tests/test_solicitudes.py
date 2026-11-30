@@ -217,6 +217,7 @@ def contar_consultas(cliente_http, cabecera, **parametros):
     sentencias = []
 
     def anotar(conexion, cursor, sentencia, *args):
+        """Se ejecuta antes de cada sentencia SQL y la guarda en la lista."""
         sentencias.append(sentencia)
 
     event.listen(engine, "before_cursor_execute", anotar)

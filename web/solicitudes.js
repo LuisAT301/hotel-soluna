@@ -24,6 +24,7 @@ const CADA_BANDEJA = 30 * 1000;
 const CADA_CHAT_HUESPED = 10 * 1000;
 const RECARGA_COMPLETA_CADA = 10;
 
+// Hora de cada mensaje del chat (por ejemplo, 14:05)
 const horaMensaje = (iso) => new Date(iso).toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit' });
 
 /** Tiempo transcurrido desde una fecha, en palabras cortas: "3 min", "2 h", "1 día". */

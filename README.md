@@ -51,7 +51,10 @@ https://app.diagrams.net):
 | `modelo-er` y `modelo-relacional` | Modelo de datos: entidad-relación (notación de Chen) y tablas con columnas, claves y restricciones |
 | `red-hotel` | Topología de la red del hotel (bloque 5, explicada en [`red/README.md`](red/README.md)) |
 
-Los cinco primeros (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
+Para entender el código por dentro (capas de la API, recorrido de una solicitud, dónde vive cada regla y cómo
+agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
+
+Los cinco primeros diagramas (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
 draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
@@ -1138,7 +1141,44 @@ Además, Nginx publica `https://localhost/pasarela/tokens`, la única ruta del s
 
 ## Pruebas
 
-`api/tests` contiene 237 pruebas automáticas. Cubren:
+`api/tests` contiene 237 pruebas automáticas. Se ejecutan contra un PostgreSQL real, creado con los mismos
+scripts de `db/init/`, y levantan por su cuenta el simulador de servicios externos; los correos no se envían, se
+guardan en una lista para revisarlos.
+
+### Cómo ejecutarlas
+
+Requieren Docker y Python 3.13 (la versión de la API). Desde la raíz del repositorio (en Mac o Linux):
+
+```bash
+# 1. Contraseñas al azar para la base de pruebas (la carpeta .pruebas no se sube al repositorio)
+mkdir -p .pruebas/secrets
+openssl rand -hex 16 > .pruebas/secrets/db_app_password
+openssl rand -hex 16 > .pruebas/secrets/db_respaldo_password
+openssl rand -hex 16 > .pruebas/admin
+
+# 2. Base de pruebas en el puerto 55432, creada con db/init/
+docker run -d --name soluna-pruebas -p 55432:5432 -e POSTGRES_DB=hotel \
+  -e POSTGRES_PASSWORD="$(cat .pruebas/admin)" \
+  -v "$PWD/db/init:/docker-entrypoint-initdb.d:ro" -v "$PWD/.pruebas/secrets:/run/secrets:ro" \
+  postgres:17-alpine
+
+# 3. Dependencias de la API y de las pruebas
+cd api
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# 4. Variables que lee tests/conftest.py, y las pruebas
+export DB_HOST=127.0.0.1 DB_PORT=55432
+export DB_PASSWORD="$(cat ../.pruebas/secrets/db_app_password)" ADMIN_DB_PASSWORD="$(cat ../.pruebas/admin)"
+export JWT_SECRET="$(openssl rand -hex 32)" DEMO_PASSWORD="$(openssl rand -hex 8)"
+python -m pytest
+```
+
+El resultado esperado es `236 passed, 1 skipped`: la prueba omitida revisa la limpieza del esquema del
+simulador, que solo existe en Supabase. Para una sola prueba o un solo archivo:
+`python -m pytest tests/test_avisos.py -k vence`. Al terminar, `docker rm -f soluna-pruebas` borra la base.
+
+### Qué cubren
 
 - Contraseñas con Argon2id.
 - Bloqueo de cuentas y token alterado.
@@ -1291,7 +1331,7 @@ hotel-soluna/
 ├── pruebas-nube/         prueba de punta a punta contra Vercel
 ├── carga/                prueba de carga con Locust (carga.sh la ejecuta)
 ├── red/                  red del hotel en Packet Tracer (configuraciones, guía y generadores)
-├── docs/                 arquitectura en la nube
+├── docs/                 arquitectura en la nube y guía del código
 │   ├── diagramas/        arquitectura, despliegue, flujos, modelos de datos y red (PNG, SVG y draw.io)
 │   └── herramientas/     diagramas.py: genera los diagramas del bloque 6
 └── api/

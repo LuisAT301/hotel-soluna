@@ -20,16 +20,19 @@ n_id = [0]
 
 
 def nuevo_id():
+    """Identificador correlativo para cada celda del archivo draw.io (c1, c2, ...)."""
     n_id[0] += 1
     return f"c{n_id[0]}"
 
 
 def tenue(hexa, f=0.88):
+    """Versión clara del color (mezclada con blanco en la proporción f), para el relleno de los equipos finales."""
     r, g, b = (int(hexa[i:i + 2], 16) for i in (1, 3, 5))
     return "#%02X%02X%02X" % tuple(int(c + (255 - c) * f) for c in (r, g, b))
 
 
 def zona(x, y, w, h, titulo):
+    """Rectángulo punteado con título que agrupa equipos (una planta, el cuarto de comunicaciones...)."""
     svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="#F7F5F0" stroke="#C9C2B3" stroke-dasharray="6 4"/>'
                f'<text x="{x + 14}" y="{y + 22}" font-size="14" font-weight="700" fill="#4A4A4A">{escape(titulo)}</text>')
     cel.append(f'<mxCell id="{nuevo_id()}" value="{escape(titulo)}" style="rounded=1;arcSize=4;dashed=1;fillColor=#F7F5F0;'
@@ -55,6 +58,7 @@ def equipo(clave, x, y, w, h, nombre, detalle, tipo=None, vlan=None):
 
 
 def centro(c, lado):
+    """Punto medio del lado indicado de una caja, donde empieza o termina un enlace."""
     x, y, w, h, _ = cajas[c]
     return {"arriba": (x + w / 2, y), "abajo": (x + w / 2, y + h), "izq": (x, y + h / 2), "der": (x + w, y + h / 2)}[lado]
 

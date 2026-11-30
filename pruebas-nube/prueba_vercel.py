@@ -41,6 +41,7 @@ pendientes_de_cancelar: list[tuple[str, dict]] = []
 
 
 class Respuesta:
+    """Respuesta HTTP mínima (código, cabeceras y texto), sin depender de bibliotecas externas."""
     def __init__(self, estado: int, cabeceras, cuerpo: bytes):
         """Guarda el código HTTP, las cabeceras y el cuerpo decodificado como texto."""
         self.estado, self.cabeceras, self.texto = estado, cabeceras, cuerpo.decode("utf-8", "replace")

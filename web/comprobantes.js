@@ -22,6 +22,7 @@ let archivoPreparado = null;     // { base64, tipo, tamano } listo para enviar
 let vistaComprobantes = 'pendientes';
 let urlArchivoAbierto = null;    // URL temporal de la imagen o PDF que se está viendo
 
+/** Tamaño de un archivo en KB, redondeado y como mínimo 1, con separador de miles de Costa Rica. */
 const kb = (bytes) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('es-CR')} KB`;
 
 // ---------------------------------------------------------------------
@@ -209,6 +210,7 @@ function archivoDe(c) {
   return el('small', {}, c.tipo_archivo ? 'Borrado por retención' : 'Sin archivo');
 }
 
+/** Botones de un comprobante pendiente en la bandeja de recepción: aceptar o rechazar. */
 function accionesRevision(c) {
   return el('div', { clase: 'botones-fila' },
     el('button', { clase: 'boton pequeno', type: 'button', onclick: () => intentar(() => aceptarComprobante(c)) }, 'Aceptar'),
@@ -216,6 +218,7 @@ function accionesRevision(c) {
       'Rechazar'));
 }
 
+/** Resultado de un comprobante ya revisado: estado, quién y cuándo lo revisó y, si se rechazó, el motivo. */
 function revisionHecha(c) {
   return el('span', {},
     etiquetaEstado(c.estado, ESTADOS_COMPROBANTE),
@@ -246,6 +249,10 @@ function cerrarArchivo() {
   $('#archivo-vista').replaceChildren();
 }
 
+/**
+ * Acepta el comprobante tras confirmarlo: la API registra el pago, confirma la reserva, emite la
+ * factura y avisa al huésped. Después se actualizan la bandeja y el panel.
+ */
 async function aceptarComprobante(c) {
   if (!window.confirm(`¿Aceptar el comprobante ${c.numero} por ${usd(c.monto)}? Se registrará el pago, se confirmará `
     + `la reserva ${c.codigo} y se emitirá la factura; el huésped recibirá la confirmación por correo.`)) return;
@@ -254,6 +261,10 @@ async function aceptarComprobante(c) {
   await Promise.all([cargarComprobantes(), refrescarPanel()]);
 }
 
+/**
+ * Rechaza el comprobante con el motivo que escribe recepción (cancelar el cuadro no hace nada). El
+ * huésped recibe el motivo y un plazo nuevo de 24 horas para pagar.
+ */
 async function rechazarComprobante(c) {
   const motivo = window.prompt(`Motivo del rechazo del comprobante ${c.numero} (se le enviará al huésped):`);
   if (motivo === null) return;
