@@ -295,8 +295,13 @@ def rechazar(comprobante_id: int, datos: RechazoComprobante, tareas: BackgroundT
     sesion.commit()
     sesion.refresh(comprobante)
 
-    otra_vez = ("Puede enviar un nuevo comprobante desde Mis reservas, en el sitio del hotel. "
-                if reserva.estado == "pendiente_pago" else "")
+    otra_vez = ""
+    if reserva.estado == "pendiente_pago":
+        # El plazo de pago vuelve a contar desde este rechazo (ver plazo_pago en reservas.py)
+        plazo = (comprobante.revisado_en + timedelta(hours=config.PLAZO_PAGO_HORAS)).astimezone(config.ZONA_HORARIA)
+        otra_vez = (f"Puede enviar un nuevo comprobante o pagar con tarjeta desde Mis reservas, en el sitio del "
+                    f"hotel, hasta el {plazo:%d/%m/%Y} a las {plazo:%H:%M}. Si para entonces no recibimos el pago, "
+                    f"la reserva se cancelará automáticamente y la habitación quedará libre. ")
     correo.programar(
         tareas, reserva.correo_huesped, f"No pudimos confirmar su pago ({reserva.codigo})",
         f"Hola, {reserva.nombre_huesped}:\n\nRevisamos el comprobante {comprobante.numero} "

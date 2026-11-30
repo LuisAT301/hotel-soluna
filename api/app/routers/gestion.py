@@ -5,6 +5,7 @@ recepción y gerencia:
 
   GET   /api/gestion/tablero                         situación de cada habitación hoy (etapa 2).
   POST  /api/gestion/liberar-no-presentados         libera ya las reservas sin ingreso pasada la garantía.
+  POST  /api/gestion/vencer-sin-pago                 cancela ya las reservas en línea con el plazo de pago vencido.
   GET   /api/gestion/reservas                        busca por código, huésped, correo o habitación.
   GET   /api/gestion/reservas/{codigo}               detalle con habitación, acciones posibles e historial.
   GET   /api/gestion/reservas/{codigo}/alternativas  habitaciones a las que se puede mover, con su precio.
@@ -46,10 +47,11 @@ from .. import config, correo, facturacion
 from ..db import obtener_sesion
 from ..dependencias import registrar, requiere_rol
 from ..esquemas import (Alternativa, CambioReserva, DetalleReserva, EventoReserva, HabitacionEnTablero,
-                        ReservaEnTablero, ReservaLiberada, ReservaSalida, ResumenTablero, SalidaHuesped, Tablero,
-                        VistaRecepcion)
+                        ReservaEnTablero, ReservaLiberada, ReservaSalida, ReservaVencida, ResumenTablero,
+                        SalidaHuesped, Tablero, VistaRecepcion)
 from ..facturacion import impuesto_de
 from ..modelos import Habitacion, Pago, PagoCaja, RegistroBitacora, Reserva, Solicitud, Usuario
+from .avisos import enviar_pendientes
 from .cuentas import CERO, cuenta_de, lineas_cuenta_final, texto_cuenta
 from .reservas import (CANALES_PAGO_EN_HOTEL, ESTADOS_CANCELABLES, MAX_NOCHES, bloque_pago_en_hotel,
                        buscar_reserva, calcular_total, garantia_hasta, habitaciones_libres, hoy, salida_reserva)
@@ -329,7 +331,7 @@ def liberar_no_presentados(sesion: Session = Depends(obtener_sesion), usuario: U
     tomadas antes de la hora de garantía del día de entrada, cuando esa hora
     ya pasó. Cada una queda en
     la bitácora como acción del sistema; aquí se registra además quién pidió
-    la liberación.
+    la liberación. Al terminar se envían los avisos por correo a los huéspedes.
     """
     filas = sesion.execute(text("SELECT * FROM liberar_no_presentados(:hora)"),
                            {"hora": config.HORA_GARANTIA}).all()
@@ -337,7 +339,31 @@ def liberar_no_presentados(sesion: Session = Depends(obtener_sesion), usuario: U
         registrar(sesion, usuario, "liberar_no_presentados", "sistema", None,
                   reservas=[f.codigo_reserva for f in filas])
     sesion.commit()
+    if filas:
+        enviar_pendientes(sesion)
     return [ReservaLiberada(codigo=f.codigo_reserva, habitacion=f.numero_habitacion, fecha_entrada=f.entrada)
+            for f in filas]
+
+
+@router.post("/vencer-sin-pago", response_model=list[ReservaVencida])
+def vencer_sin_pago(sesion: Session = Depends(obtener_sesion), usuario: Usuario = Depends(RECEPCION)):
+    """Cancela ahora las reservas en línea sin pagar cuyo plazo venció, lo mismo que pg_cron hace cada hora.
+
+    La regla vive en la función vencer_reservas_sin_pago() de la base: una
+    reserva en línea pendiente de pago, sin comprobante en revisión, vence
+    PLAZO_PAGO_HORAS después de creada o del rechazo de su último
+    comprobante. Cada una queda en la bitácora como acción del sistema; aquí
+    se registra además quién lo pidió. Al terminar se envían los avisos.
+    """
+    filas = sesion.execute(text("SELECT * FROM vencer_reservas_sin_pago(:horas)"),
+                           {"horas": config.PLAZO_PAGO_HORAS}).all()
+    if filas:
+        registrar(sesion, usuario, "vencer_sin_pago_manual", "sistema", None,
+                  reservas=[f.codigo_reserva for f in filas])
+    sesion.commit()
+    if filas:
+        enviar_pendientes(sesion)
+    return [ReservaVencida(codigo=f.codigo_reserva, habitacion=f.numero_habitacion, plazo=f.vencio)
             for f in filas]
 
 

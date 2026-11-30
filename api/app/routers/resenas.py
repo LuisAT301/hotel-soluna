@@ -9,8 +9,10 @@ Una reseña no es libre: para publicarla hay que cumplir las cuatro reglas.
   2. Indicar el código de una reservación propia: hecha con esa cuenta, o a
      nombre del mismo correo (por ejemplo, la registró recepción o llegó de
      una agencia y el huésped creó su cuenta después). Si no, 404.
-  3. Que la estadía esté cumplida: la reservación no fue cancelada ni quedó
-     sin pagar, y su fecha de salida ya llegó. Si no, 409.
+  3. Que la estadía esté cumplida: el huésped registró su ingreso en el
+     hotel (la reservación está en curso o finalizada) y su fecha de salida
+     ya llegó. Una reservación confirmada en la que nunca se registró el
+     ingreso no cuenta como estadía. Si no, 409.
   4. Que esa reservación no tenga ya una reseña (una por estadía). Si no, 409.
 """
 from decimal import Decimal
@@ -29,11 +31,12 @@ from .reservas import hoy
 
 router = APIRouter(prefix="/api/resenas", tags=["reseñas"])
 
-# Estados de una reservación que llegó a hospedarse (pagada o confirmada)
-ESTADOS_CUMPLIDOS = ("confirmada", "en_curso", "finalizada")
+# Estados de una reservación en la que el huésped registró su ingreso (check-in)
+ESTADOS_CUMPLIDOS = ("en_curso", "finalizada")
 # Cuántas reseñas recientes muestra la página de inicio
 MAX_PUBLICADAS = 12
-_ESTADO_LEGIBLE = {"pendiente_pago": "pendiente de pago", "cancelada": "cancelada"}
+_ESTADO_LEGIBLE = {"pendiente_pago": "pendiente de pago", "cancelada": "cancelada",
+                   "confirmada": "confirmada, pero sin ingreso registrado en el hotel"}
 
 
 def autor_visible(nombre: str) -> str:
@@ -82,7 +85,7 @@ def publicar(datos: NuevaResena, sesion: Session = Depends(obtener_sesion),
                             "No encontramos una reservación suya con ese código. "
                             "Revise el código que recibió por correo.")
 
-    # Regla 3: la estadía debe haber ocurrido
+    # Regla 3: la estadía debe haber ocurrido, con el ingreso registrado por recepción
     if reserva.estado not in ESTADOS_CUMPLIDOS:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"Solo se puede opinar sobre una estadía realizada; esta reservación está "

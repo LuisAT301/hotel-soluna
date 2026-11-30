@@ -109,10 +109,15 @@ def pagar(
 @router.get("/{codigo}/factura", response_model=FacturaSalida)
 def ver_factura(codigo: str, sesion: Session = Depends(obtener_sesion),
                 usuario: Usuario = Depends(usuario_actual)):
-    """RF-07: la factura de una reserva pagada. Si sigue pendiente ante Hacienda, se reenvía antes de responder."""
+    """RF-07: la factura de una reserva pagada, con la nota de crédito si se anuló.
+
+    Si la factura o su nota de crédito siguen pendientes ante Hacienda, se
+    reenvían antes de responder.
+    """
     reserva = buscar_reserva(sesion, codigo, usuario)
     if reserva.factura is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La reserva no tiene factura")
-    if reserva.factura.estado == "pendiente":
-        facturacion.enviar_a_hacienda(sesion, reserva.factura)   # reintento
+    for comprobante in (reserva.factura, reserva.factura.anulada_por):
+        if comprobante is not None and comprobante.estado == "pendiente":
+            facturacion.enviar_a_hacienda(sesion, comprobante)   # reintento
     return reserva.factura

@@ -11,6 +11,13 @@ Estados de una reserva: pendiente_pago (reserva en línea sin pagar),
 confirmada, en_curso, finalizada y cancelada. Una reserva de recepción nace
 confirmada porque el huésped paga en el hotel.
 
+Reservas en línea sin pagar: el cliente tiene PLAZO_PAGO_HORAS (24) para
+pagar con tarjeta o enviar un comprobante de SINPE Móvil o transferencia,
+contadas desde que reservó o desde que recepción le rechazó el último
+comprobante. Mientras un comprobante está en revisión, el plazo no corre.
+Vencido el plazo, la reserva se cancela sola y el huésped recibe un aviso
+por correo (función vencer_reservas_sin_pago() de la base, cada hora).
+
 Reservas que se pagan al llegar (canal "recepcion", en el mostrador, o
 "telefono", por llamada): el huésped recibe un correo con el código, la
 habitación, el monto con IVA a pagar a su llegada y la garantía: la
@@ -34,7 +41,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import config, correo, servicios_externos
+from .. import config, correo, facturacion, servicios_externos
 from ..db import obtener_sesion
 from ..dependencias import registrar, requiere_rol, usuario_actual
 from ..esquemas import Disponible, NuevaReserva, ReservaSalida
@@ -122,6 +129,22 @@ def garantia_hasta(canal: str, estado: str, fecha_entrada: date, creada_en: date
     return limite
 
 
+def plazo_pago(r: Reserva) -> datetime | None:
+    """Hasta cuándo puede pagarse una reserva en línea pendiente; None si no tiene plazo.
+
+    No tiene plazo si no está pendiente de pago, si no es en línea o si hay un
+    comprobante en revisión. El plazo cuenta desde la creación o desde el
+    rechazo del último comprobante, lo que ocurra después. Son las mismas
+    reglas de la función plazo_pago de la base, que es la que cancela.
+    """
+    if r.estado != "pendiente_pago" or r.canal != "web" or r.comprobante_estado == "pendiente":
+        return None
+    desde = r.creada_en
+    if r.comprobante_estado == "rechazado" and r.comprobante_revisado_en is not None:
+        desde = max(desde, r.comprobante_revisado_en)
+    return desde + timedelta(hours=config.PLAZO_PAGO_HORAS)
+
+
 def garantia_de(r: Reserva) -> datetime | None:
     """Garantía de una reserva ya cargada (ver garantia_hasta)."""
     return garantia_hasta(r.canal, r.estado, r.fecha_entrada, r.creada_en, r.con_adelanto)
@@ -192,6 +215,7 @@ def salida_reserva(r: Reserva) -> ReservaSalida:
         tiene_factura=r.factura is not None,
         creada_en=r.creada_en,
         garantia_hasta=garantia_de(r),
+        pagar_antes_de=plazo_pago(r),
         comprobante_estado=r.comprobante_estado,
         comprobante_motivo=r.comprobante_motivo,
     )
@@ -412,10 +436,14 @@ def ver_reserva(codigo: str, sesion: Session = Depends(obtener_sesion),
 @router.post("/reservas/{codigo}/cancelar", response_model=ReservaSalida)
 def cancelar_reserva(codigo: str, tareas: BackgroundTasks, sesion: Session = Depends(obtener_sesion),
                      usuario: Usuario = Depends(usuario_actual)):
-    """Cancela una reserva pendiente o confirmada y, si estaba pagada, reembolsa.
+    """Cancela una reserva pendiente o confirmada y, si estaba pagada, reembolsa y anula la factura.
 
     El orden importa: primero se reembolsa y después se cancela. Con la fila
     bloqueada, dos cancelaciones simultáneas no pueden reembolsar dos veces.
+    Si el hospedaje ya se había facturado, en la misma transacción se emite
+    la nota de crédito que anula la factura (salvo que Hacienda la haya
+    rechazado: un comprobante rechazado no tiene validez y no se anula), y
+    después se envía a Hacienda.
     Al cancelarse, la habitación vuelve a quedar libre en esas fechas, porque
     la regla contra la sobreventa ignora las reservas canceladas.
     """
@@ -456,12 +484,21 @@ def cancelar_reserva(codigo: str, tareas: BackgroundTasks, sesion: Session = Dep
         .values(estado="rechazado", motivo="La reserva se canceló antes de revisar el comprobante.",
                 revisado_por=usuario.id, revisado_en=func.now())).rowcount
 
+    # La factura del hospedaje ya no corresponde a un servicio: la anula una nota de crédito
+    nota = None
+    if reserva.factura is not None and reserva.factura.estado != "rechazada":
+        nota = facturacion.crear_nota_credito(sesion, reserva.factura)
+        registrar(sesion, usuario, "nota_credito", "reserva", reserva.codigo, consecutivo=nota.consecutivo,
+                  factura=reserva.factura.consecutivo, total=str(nota.total))
+
     anterior = reserva.estado
     reserva.estado = "cancelada"
     reserva.actualizada_en = func.now()
     registrar(sesion, usuario, "cancelar_reserva", "reserva", reserva.codigo, estado_anterior=anterior)
     sesion.commit()
     sesion.refresh(reserva)
+    if nota is not None:
+        facturacion.enviar_a_hacienda(sesion, nota)
 
     aviso = ""
     if reembolso and reembolso.transaccion.startswith("dev_comp_"):
@@ -470,6 +507,9 @@ def cancelar_reserva(codigo: str, tareas: BackgroundTasks, sesion: Session = Dep
     elif reembolso:
         aviso = (f"\nSe reembolsaron USD {reembolso.monto} a la tarjeta {reembolso.marca} terminada en "
                  f"{reembolso.ultimos4}. Puede tardar unos días en reflejarse.\n")
+    if nota is not None:
+        aviso += (f"\nEmitimos la nota de crédito electrónica {nota.consecutivo} por USD {nota.total}, que anula "
+                  f"la factura {reserva.factura.consecutivo}.\nClave: {nota.clave}\n")
     if anulados:
         aviso += ("\nEl comprobante de pago que envió quedó sin efecto. Si ya transfirió el dinero, llámenos al "
                   f"{config.TELEFONO_HOTEL} para coordinar la devolución.\n")

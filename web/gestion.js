@@ -32,6 +32,8 @@ const ACCIONES_BITACORA = {
   anular_cargo: 'Cargo anulado',
   pago_caja: 'Pago recibido en recepción',
   liberar_no_presentado: 'Liberada: no se presentó antes de la hora de garantía',
+  vencer_sin_pago: 'Cancelada: no se pagó dentro del plazo',
+  nota_credito: 'Nota de crédito emitida',
 };
 const METODOS_BITACORA = { efectivo: 'efectivo', tarjeta: 'tarjeta', sinpe: 'SINPE Móvil', transferencia: 'transferencia' };
 
@@ -154,6 +156,7 @@ function mostrarFicha() {
     pago = r.comprobante_estado === 'pendiente'
       ? 'Pendiente de pago: comprobante de SINPE o transferencia en revisión'
       : 'Pendiente de pago en línea';
+    if (r.pagar_antes_de) pago += ` · se cancela sola si no se paga antes del ${fechaHora(r.pagar_antes_de)}`;
   }
   if (r.garantia_hasta) {
     const vencida = Date.now() >= new Date(r.garantia_hasta);
@@ -221,6 +224,8 @@ function resumenEvento(e) {
   if (e.accion === 'liberar_no_presentado') {
     return `la garantía vencía a las ${horaGarantia(d.hora_garantia)} del ${fechaCorta(d.fecha_entrada)}; la habitación quedó libre`;
   }
+  if (e.accion === 'nota_credito') return `${d.consecutivo} anula la factura ${d.factura} (${dinero.format(Number(d.total))})`;
+  if (e.accion === 'vencer_sin_pago') return `el plazo de ${d.horas} horas venció el ${fechaHora(d.plazo)}; la habitación quedó libre`;
   if (e.accion === 'cargar_consumo') return `${d.cantidad} × ${d.descripcion}: ${dinero.format(Number(d.total))} sin IVA`;
   if (e.accion === 'anular_cargo') return `${d.descripcion} (${dinero.format(Number(d.total))}); motivo: ${d.motivo}`;
   if (e.accion === 'pago_caja') return `${dinero.format(Number(d.monto))} con ${METODOS_BITACORA[d.metodo] || d.metodo}`;
@@ -516,11 +521,26 @@ async function liberarNoPresentados() {
   await refrescarPanel();
 }
 
+/**
+ * Cancela ya las reservas en línea cuyo plazo de pago venció (lo mismo que la tarea automática de cada
+ * hora) y avisa cuáles quedaron libres. Los huéspedes reciben el aviso por correo.
+ */
+async function vencerSinPago() {
+  if (!window.confirm('¿Cancelar las reservas en línea que no se pagaron dentro del plazo? Las que tienen un '
+    + 'comprobante en revisión no se tocan. El sistema lo hace solo cada hora.')) return;
+  const vencidas = await api('/api/gestion/vencer-sin-pago', { metodo: 'POST' });
+  avisar(vencidas.length
+    ? `Canceladas ${vencidas.length}: ${vencidas.map((r) => `${r.codigo} (habitación ${r.habitacion})`).join(', ')}.`
+    : 'No había reservas en línea con el plazo de pago vencido.');
+  await refrescarPanel();
+}
+
 // ---------------------------------------------------------------------
 // Eventos
 // ---------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
   $('#btn-liberar').addEventListener('click', () => intentar(liberarNoPresentados));
+  $('#btn-vencer').addEventListener('click', () => intentar(vencerSinPago));
   // Nueva reserva
   $('#btn-nueva-reserva').addEventListener('click', () => abrirNuevaReserva());
   const nueva = $('#form-nueva-reserva');

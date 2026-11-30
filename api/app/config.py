@@ -119,6 +119,10 @@ EMISOR_CEDULA = "3101999999"   # cédula jurídica ficticia
 # habitación y la tarifa acordada. Después, si el huésped no se presentó, el
 # precio no se conserva y la estadía depende de la disponibilidad.
 HORA_GARANTIA = int(leer("HORA_GARANTIA", "17"))
+# Horas que tiene el cliente para pagar una reserva en línea, desde que la crea o desde que recepción le
+# rechaza un comprobante. Después la reserva vence y la habitación se libera (vencer_reservas_sin_pago en
+# la base, que pg_cron ejecuta cada hora con este mismo valor).
+PLAZO_PAGO_HORAS = int(leer("PLAZO_PAGO_HORAS", "24"))
 # Teléfono que aparece en los correos para cambios o cancelaciones (dato ficticio del prototipo)
 TELEFONO_HOTEL = leer("TELEFONO_HOTEL", "+506 2656-0000")
 

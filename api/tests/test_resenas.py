@@ -82,15 +82,25 @@ def test_codigo_inexistente_o_ajeno_responde_igual(cliente_http, admin_db):
 
 @pytest.mark.parametrize("estado, dias_para_salir", [
     ("confirmada", 10),        # todavía no termina: es futura
+    ("confirmada", -5),        # pagada, pero nunca registró su ingreso en el hotel
     ("cancelada", -5),         # nunca se hospedó
     ("pendiente_pago", -5),    # nunca se pagó
 ])
 def test_estadia_no_cumplida_no_admite_resena(cliente_http, admin_db, estado, dias_para_salir):
-    """Estadías futuras, canceladas o sin pagar no admiten reseña (409)."""
+    """Estadías futuras, canceladas, sin pagar o sin ingreso registrado no admiten reseña (409)."""
     estadia(admin_db, "SOL-NOCUMP", estado=estado, salida=date.today() + timedelta(days=dias_para_salir))
     cliente = iniciar_sesion(cliente_http, "cliente@soluna.test")
     r = opinar(cliente_http, cliente, "SOL-NOCUMP")
     assert r.status_code == 409, r.text
+    if estado == "confirmada" and dias_para_salir < 0:
+        assert "sin ingreso registrado" in r.json()["detail"]
+
+
+def test_estadia_en_curso_que_ya_llego_a_su_salida_admite_resena(cliente_http, admin_db):
+    """Con el ingreso registrado y la fecha de salida cumplida, opina aunque recepción no haya cerrado la salida."""
+    estadia(admin_db, "SOL-ENCUR1", estado="en_curso", salida=date.today())
+    cliente = iniciar_sesion(cliente_http, "cliente@soluna.test")
+    assert opinar(cliente_http, cliente, "SOL-ENCUR1").status_code == 201
 
 
 def test_huesped_sin_cuenta_al_reservar_puede_opinar_despues(cliente_http, admin_db):

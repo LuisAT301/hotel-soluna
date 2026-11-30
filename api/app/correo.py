@@ -41,23 +41,27 @@ def programar(tareas, destino: str, asunto: str, cuerpo: str) -> None:
         enviar(destino, asunto, cuerpo)
 
 
-def enviar(destino: str, asunto: str, cuerpo: str) -> None:
+def enviar(destino: str, asunto: str, cuerpo: str) -> str:
     """Arma el mensaje y lo entrega al servidor SMTP configurado.
 
     Antes de enviar descarta tres casos: correo desactivado (SMTP_HOST vacío o
     "ninguno"), dominio de prueba con un proveedor real, y usuario SMTP sin
     TLS. Cualquier error de red o del servidor queda en el registro y no se
     propaga: un correo que falla nunca deshace una reserva o un pago.
+
+    Devuelve "enviado", "omitido" (descartado a propósito: no tiene sentido
+    reintentarlo) o "error" (falló la entrega: se puede reintentar). Solo lo
+    usan los avisos automáticos, que guardan el resultado.
     """
     if not config.SMTP_HOST or config.SMTP_HOST.lower() == "ninguno":
         registro.warning("Sin servidor de correo configurado: no se envió '%s' a %s", asunto, destino)
-        return
+        return "omitido"
     if config.CORREO_OMITIR_PRUEBA and es_de_prueba(destino):
         registro.info("Dominio de prueba: no se envió '%s' a %s", asunto, destino)
-        return
+        return "omitido"
     if config.SMTP_USUARIO and not config.SMTP_TLS:
         registro.error("SMTP_TLS está apagado: no se envía la contraseña del correo sin cifrar")
-        return
+        return "error"
     mensaje = EmailMessage()
     mensaje["From"] = config.CORREO_REMITENTE
     mensaje["To"] = destino
@@ -75,6 +79,8 @@ def enviar(destino: str, asunto: str, cuerpo: str) -> None:
             smtp.send_message(mensaje)
     except (OSError, smtplib.SMTPException) as error:
         registro.error("No se pudo enviar el correo '%s' a %s: %s", asunto, destino, error)
+        return "error"
+    return "enviado"
 
 
 def detalle_reserva(reserva) -> str:
