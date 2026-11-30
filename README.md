@@ -38,12 +38,25 @@ nodo local de contingencia en el hotel.
 
 ## Arquitectura
 
-Los diagramas se encuentran en `docs/diagramas/`. El modelo de datos ya está disponible en PNG, SVG y
-draw.io (editable en https://app.diagrams.net): `modelo-er` (entidad-relación, notación de Chen) y
-`modelo-relacional` (tablas, columnas, claves y restricciones), y la topología de la red del hotel en `red-hotel`
-(bloque 5, explicada en [`red/README.md`](red/README.md)). El de despliegue llega con el bloque 6. El despliegue en la nube, sus decisiones de
+Los diagramas se encuentran en `docs/diagramas/`, cada uno en PNG, SVG y draw.io (editable en
+https://app.diagrams.net):
+
+| Diagrama | Qué muestra |
+|---|---|
+| `arquitectura-nube` | Componentes en Vercel y Supabase, proveedores (Brevo, GitHub), comunicaciones cifradas y el nodo local de contingencia |
+| `despliegue-docker` | Contenedores, redes `backend` y `datos`, puertos publicados, volúmenes, secretos y respaldos del bloque 4 |
+| `ciclo-reserva` | Estados de una reserva y qué los cambia: acciones de personas y tareas automáticas de la base |
+| `flujo-pago` | Secuencia del pago con tarjeta, del pago con comprobante y de la cancelación con nota de crédito |
+| `tareas-automaticas` | Tareas de `pg_cron`, avisos por correo con `pg_net` y la simulación del historial |
+| `modelo-er` y `modelo-relacional` | Modelo de datos: entidad-relación (notación de Chen) y tablas con columnas, claves y restricciones |
+| `red-hotel` | Topología de la red del hotel (bloque 5, explicada en [`red/README.md`](red/README.md)) |
+
+Los cinco primeros (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
+draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
+
+![Arquitectura en la nube](docs/diagramas/arquitectura-nube.png)
 
 **En la nube** (lo que usan los huéspedes):
 
@@ -1255,7 +1268,8 @@ docker compose logs simulador        # cambie "simulador" por el servicio que fa
 - [x] **Bloque 4:** respaldos automáticos de Supabase, nodo de contingencia, simulacro y regreso a la nube.
 - [x] **Bloque 4 (carga):** prueba de carga con Locust contra Docker y Vercel.
 - [x] **Bloque 5:** red en Packet Tracer (configuraciones y guía).
-- [ ] **Bloque 6:** diagramas.
+- [x] **Bloque 6:** diagramas de arquitectura en la nube, despliegue en Docker, ciclo de la reserva, flujo de pago y
+  tareas automáticas.
 
 ## Estructura
 
@@ -1276,8 +1290,10 @@ hotel-soluna/
 ├── simulador/            pasarela de pago, Hacienda y OTA simuladas
 ├── pruebas-nube/         prueba de punta a punta contra Vercel
 ├── carga/                prueba de carga con Locust (carga.sh la ejecuta)
+├── red/                  red del hotel en Packet Tracer (configuraciones, guía y generadores)
 ├── docs/                 arquitectura en la nube
-│   └── diagramas/        modelos ER y relacional (PNG, SVG y draw.io)
+│   ├── diagramas/        arquitectura, despliegue, flujos, modelos de datos y red (PNG, SVG y draw.io)
+│   └── herramientas/     diagramas.py: genera los diagramas del bloque 6
 └── api/
     ├── Dockerfile
     ├── requirements.txt
