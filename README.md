@@ -57,7 +57,8 @@ agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
 Los cinco primeros diagramas (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
 draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El modelo entidad-relación, con sus 17
 entidades, lo genera `docs/herramientas/modelo_er.py` de la misma forma, y además avisa si alguna forma o línea se
-superpone con otra al mover una posición. Supabase muestra el modelo de la base en *Database > Schema
+superpone con otra al mover una posición; el relacional, con todas las columnas, tipos y claves tal como están en
+PostgreSQL, lo genera `docs/herramientas/modelo_relacional.py`. Supabase muestra el modelo de la base en *Database > Schema
 Visualizer* (con el esquema `hotel` elegido): ahí se ve la versión relacional, con tablas y claves foráneas. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
