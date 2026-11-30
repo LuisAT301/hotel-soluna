@@ -1,0 +1,26 @@
+! =====================================================================
+! Hotel Soluna - R-ISP (ISR4331)
+! Simula al proveedor de Internet: une el hotel con la nube y el DNS publico.
+! Como usarla: en la consola del equipo, escriba "enable" y "configure
+! terminal", y pegue este archivo completo. Las lineas que empiezan con "!"
+! son comentarios. Sin tildes a proposito: IOS solo acepta ASCII.
+! Claves de laboratorio (solo para Packet Tracer): enable Soluna.Enable26,
+! usuario admin / Soluna.Admin26.
+! =====================================================================
+hostname R-ISP
+no ip domain-lookup
+!
+interface GigabitEthernet0/0/0
+ description Cliente: Hotel Soluna (R-BORDE G0/0/1)
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/0/1
+ description Internet simulada: nube (Vercel y Supabase) y DNS publico
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+!
+! No necesita rutas hacia las redes privadas del hotel: el hotel sale con NAT
+!
+end
+write memory

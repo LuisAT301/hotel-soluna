@@ -1,0 +1,92 @@
+! =====================================================================
+! Hotel Soluna - R-TELEFONIA (2811)
+! Central telefonica (CME): registra los telefonos IP y les da direccion por DHCP.
+! Como usarla: en la consola del equipo, escriba "enable" y "configure
+! terminal", y pegue este archivo completo. Las lineas que empiezan con "!"
+! son comentarios. Sin tildes a proposito: IOS solo acepta ASCII.
+! Claves de laboratorio (solo para Packet Tracer): enable Soluna.Enable26,
+! usuario admin / Soluna.Admin26.
+! =====================================================================
+hostname R-TELEFONIA
+no ip domain-lookup
+ip domain-name soluna.local
+service password-encryption
+service timestamps log datetime msec
+security passwords min-length 10
+enable secret Soluna.Enable26
+username admin privilege 15 secret Soluna.Admin26
+banner motd ^Acceso restringido al personal autorizado del Hotel Soluna. Toda actividad queda registrada.^
+clock timezone CST -6
+!
+! SSH version 2 en lugar de Telnet (la llave RSA requiere hostname y dominio)
+crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 3
+! Tras 3 intentos fallidos en 60 s, bloquea los ingresos por 120 s
+login block-for 120 attempts 3 within 60
+!
+! Solo los equipos de administracion (VLAN 20) administran la red
+ip access-list standard ADMIN-SSH
+ remark Administracion de la red solo desde la VLAN 20
+ permit 192.168.20.0 0.0.0.255
+!
+line con 0
+ login local
+ exec-timeout 10 0
+ logging synchronous
+line vty 0 15
+ login local
+ transport input ssh
+ access-class ADMIN-SSH in
+ exec-timeout 10 0
+!
+! Hora y registro de eventos en el servidor de servicios (192.168.40.12)
+ntp server 192.168.40.12
+logging 192.168.40.12
+!
+interface FastEthernet0/0
+ description VLAN 60 VOZ: enlace a SW-NUCLEO G1/0/20
+ ip address 192.168.60.2 255.255.255.0
+ no shutdown
+ip route 0.0.0.0 0.0.0.0 192.168.60.1
+!
+! DHCP de la VLAN de voz: la opcion 150 indica a los telefonos donde registrarse
+ip dhcp excluded-address 192.168.60.1 192.168.60.20
+ip dhcp pool VOZ
+ network 192.168.60.0 255.255.255.0
+ default-router 192.168.60.1
+ option 150 ip 192.168.60.2
+!
+! Central telefonica: hasta 10 telefonos y 10 extensiones; las extensiones se
+! asignan en el orden en que se registran los telefonos (ver la guia)
+telephony-service
+ max-ephones 10
+ max-dn 10
+ ip source-address 192.168.60.2 port 2000
+ auto assign 1 to 10
+!
+! Extension 100: Recepcion
+ephone-dn 1
+ number 100
+! Extension 101: Habitacion 101
+ephone-dn 2
+ number 101
+! Extension 102: Habitacion 102
+ephone-dn 3
+ number 102
+! Extension 201: Habitacion 201
+ephone-dn 4
+ number 201
+! Extension 202: Habitacion 202
+ephone-dn 5
+ number 202
+! Extension 301: Habitacion 301
+ephone-dn 6
+ number 301
+! Extension 302: Habitacion 302
+ephone-dn 7
+ number 302
+!
+end
+write memory

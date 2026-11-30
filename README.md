@@ -34,13 +34,14 @@ nodo local de contingencia en el hotel.
 | Correo | Mailpit en Docker; Brevo en la nube |
 | Nube | Vercel (sitio, API y simulador), Supabase (PostgreSQL) |
 | Prueba de carga | Locust 2.37 (en un contenedor, sin instalar nada) |
-| Red del hotel | Cisco Packet Tracer *(bloque 5)* |
+| Red del hotel | Cisco Packet Tracer 9.0.1: VLAN, Wi-Fi, telefonía IP y EtherChannel ([`red/`](red/README.md)) |
 
 ## Arquitectura
 
 Los diagramas se encuentran en `docs/diagramas/`. El modelo de datos ya está disponible en PNG, SVG y
 draw.io (editable en https://app.diagrams.net): `modelo-er` (entidad-relación, notación de Chen) y
-`modelo-relacional` (tablas, columnas, claves y restricciones). Los de red y despliegue llegan con el bloque 6. El despliegue en la nube, sus decisiones de
+`modelo-relacional` (tablas, columnas, claves y restricciones), y la topología de la red del hotel en `red-hotel`
+(bloque 5, explicada en [`red/README.md`](red/README.md)). El de despliegue llega con el bloque 6. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
 
@@ -1172,7 +1173,7 @@ docker compose logs simulador        # cambie "simulador" por el servicio que fa
 - [x] **Nube:** base en Supabase; API (fase 1), simulador (fase 2) y sitio (fase 3) en Vercel; correo real con Brevo (fase 4); documentación y prueba completa (fase 5).
 - [x] **Bloque 4:** respaldos automáticos de Supabase, nodo de contingencia, simulacro y regreso a la nube.
 - [x] **Bloque 4 (carga):** prueba de carga con Locust contra Docker y Vercel.
-- [ ] **Bloque 5:** red en Packet Tracer (configuraciones y guía).
+- [x] **Bloque 5:** red en Packet Tracer (configuraciones y guía).
 - [ ] **Bloque 6:** diagramas.
 
 ## Estructura
