@@ -43,6 +43,7 @@ https://app.diagrams.net):
 
 | Diagrama | Qué muestra |
 |---|---|
+| `arquitectura-final` | Vista completa: clientes, Internet, nube (Vercel, Supabase, Brevo, GitHub) y red del hotel por VLAN, con iconos y flujos animados |
 | `arquitectura-nube` | Componentes en Vercel y Supabase, proveedores (Brevo, GitHub), comunicaciones cifradas y el nodo local de contingencia |
 | `despliegue-docker` | Contenedores, redes `backend` y `datos`, puertos publicados, volúmenes, secretos y respaldos del bloque 4 |
 | `ciclo-reserva` | Estados de una reserva y qué los cambia: acciones de personas y tareas automáticas de la base |
@@ -50,6 +51,7 @@ https://app.diagrams.net):
 | `tareas-automaticas` | Tareas de `pg_cron`, avisos por correo con `pg_net` y la simulación del historial |
 | `modelo-er` y `modelo-relacional` | Modelo de datos: entidad-relación (notación de Chen) y tablas con columnas, claves y restricciones |
 | `red-hotel` | Topología de la red del hotel (bloque 5, explicada en [`red/README.md`](red/README.md)) |
+| `red-packet-tracer` | Vista de armado en Packet Tracer: áreas, modelos, puertos, cables y orden de pasos (bloque 5) |
 
 Para entender el código por dentro (capas de la API, recorrido de una solicitud, dónde vive cada regla y cómo
 agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
@@ -58,12 +60,15 @@ Los cinco primeros diagramas (bloque 6) los genera `docs/herramientas/diagramas.
 draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El modelo entidad-relación, con sus 17
 entidades, lo genera `docs/herramientas/modelo_er.py` de la misma forma, y además avisa si alguna forma o línea se
 superpone con otra al mover una posición; el relacional, con todas las columnas, tipos y claves tal como están en
-PostgreSQL, lo genera `docs/herramientas/modelo_relacional.py`. Supabase muestra el modelo de la base en *Database > Schema
+PostgreSQL, lo genera `docs/herramientas/modelo_relacional.py`. La arquitectura final la genera
+`docs/herramientas/arquitectura_final.py` con un paquete propio de iconos animados (`iconos_animados.py`): en
+draw.io y en el SVG los equipos muestran actividad (LED, ondas Wi-Fi, reloj de las tareas) y las líneas de datos
+muestran el sentido del flujo; el PNG es la versión estática. Supabase muestra el modelo de la base en *Database > Schema
 Visualizer* (con el esquema `hotel` elegido): ahí se ve la versión relacional, con tablas y claves foráneas. El despliegue en la nube, sus decisiones de
 diseño, la seguridad y los puntos únicos de falla se describen en
 [`docs/arquitectura-nube.md`](docs/arquitectura-nube.md).
 
-![Arquitectura en la nube](docs/diagramas/arquitectura-nube.png)
+![Arquitectura final](docs/diagramas/arquitectura-final.svg)
 
 **En la nube** (lo que usan los huéspedes):
 

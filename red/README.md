@@ -18,6 +18,10 @@ La red local sostiene la arquitectura híbrida del proyecto:
 El diagrama editable está en [`docs/diagramas/red-hotel.drawio`](../docs/diagramas/red-hotel.drawio)
 (se abre en https://app.diagrams.net).
 
+Para armarla, la vista [`docs/diagramas/red-packet-tracer.png`](../docs/diagramas/red-packet-tracer.png) muestra
+cómo debe quedar el espacio lógico de Packet Tracer: cada equipo en su área, con su modelo, el puerto en cada
+extremo de cada cable, el tipo de cable y el orden de armado numerado.
+
 ## Contenido de esta carpeta
 
 | Archivo | Para qué sirve |
@@ -25,6 +29,7 @@ El diagrama editable está en [`docs/diagramas/red-hotel.drawio`](../docs/diagra
 | `configuraciones/*.txt` | La configuración completa de cada equipo, lista para pegar en su consola |
 | `herramientas/generar_configuraciones.py` | Genera esas configuraciones desde una sola tabla de VLAN y direcciones |
 | `herramientas/diagrama.py` | Genera el diagrama en SVG y draw.io |
+| `herramientas/vista_packet_tracer.py` | Genera la vista de referencia para armar la red en Packet Tracer |
 
 **Formato del archivo de Packet Tracer:** el `.pkt` es un formato propietario, así que la topología se arma a
 mano siguiendo esta guía (unos 45 equipos). Las configuraciones están escritas para Packet Tracer 9.0.1 y se
@@ -140,6 +145,10 @@ Cross-Over) entre switches y entre routers.
 | SW-PISOn | Fa0/5 | CAM-PISOn | Fa0 | Directo |
 
 ## 3. Armado paso a paso
+
+Tenga a mano la vista de armado; sus números naranjas siguen el mismo orden que esta sección.
+
+![Vista de armado en Packet Tracer](../docs/diagramas/red-packet-tracer.png)
 
 ### 3.1 Colocar los equipos
 
