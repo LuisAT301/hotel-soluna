@@ -10,9 +10,11 @@ import httpx
 import psycopg
 import pytest
 
+from app.routers.reservas import hoy
+
 from .conftest import iniciar_sesion
 
-ENTRADA = date.today() + timedelta(days=40)
+ENTRADA = hoy() + timedelta(days=40)
 SALIDA = ENTRADA + timedelta(days=3)
 
 
@@ -118,7 +120,7 @@ def test_disponibilidad_y_precio_por_temporada(cliente_http):
     """El precio suma cada noche según su temporada (abril alta, mayo baja) y se ofrecen las 46
     habitaciones.
     """
-    entrada = date(date.today().year + 1, 4, 29)  # 2 noches de alta (abril) y 1 de baja (mayo)
+    entrada = date(hoy().year + 1, 4, 29)  # 2 noches de alta (abril) y 1 de baja (mayo)
     r = cliente_http.get("/api/disponibilidad", params={
         "entrada": str(entrada), "salida": str(entrada + timedelta(days=3)), "personas": 2})
     assert r.status_code == 200
@@ -136,7 +138,7 @@ def test_capacidad_filtra_habitaciones(cliente_http):
 
 def test_fechas_invalidas(cliente_http):
     """Una fecha de entrada pasada se rechaza con 422."""
-    ayer = date.today() - timedelta(days=1)
+    ayer = hoy() - timedelta(days=1)
     r = cliente_http.get("/api/disponibilidad", params={"entrada": str(ayer), "salida": str(SALIDA)})
     assert r.status_code == 422
 

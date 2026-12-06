@@ -4,15 +4,17 @@ import hmac
 import json
 import os
 import time
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import httpx
 import pytest
 
+from app.routers.reservas import hoy
+
 from .conftest import iniciar_sesion
 
-ENTRADA = date.today() + timedelta(days=50)
+ENTRADA = hoy() + timedelta(days=50)
 SALIDA = ENTRADA + timedelta(days=2)
 
 APROBADA = "4242 4242 4242 4242"

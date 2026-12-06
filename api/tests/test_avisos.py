@@ -10,19 +10,20 @@ una sola vez, los reintentos, la concurrencia con un pago en curso, los
 permisos y la retención.
 """
 import os
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
 import psycopg
 import pytest
 
 from app import config, correo
 from app.routers import avisos
+from app.routers.reservas import hoy
 
 from .conftest import iniciar_sesion
 from .test_comprobantes import PNG_B64
 from .test_gestion import H101, reserva_bd
 
-ENTRADA = date.today() + timedelta(days=40)
+ENTRADA = hoy() + timedelta(days=40)
 SALIDA = ENTRADA + timedelta(days=3)
 
 
@@ -204,7 +205,7 @@ def test_vencer_solo_para_recepcion_y_gerencia(cliente_http, cliente):
 # ---------------------------------------------------------------------
 def test_la_liberacion_avisa_al_huesped(cliente_http, admin_db, recepcion, correos):
     """Al liberar una reserva no presentada, el huésped recibe un correo con la hora de garantía y el teléfono."""
-    ayer = date.today() - timedelta(days=1)
+    ayer = hoy() - timedelta(days=1)
     reserva_bd(admin_db, "SOL-NOVINO", ayer, ayer + timedelta(days=2), habitacion_id=H101)
     correos.clear()
     assert len(cliente_http.post("/api/gestion/liberar-no-presentados", headers=recepcion).json()) == 1
@@ -217,7 +218,7 @@ def test_la_liberacion_avisa_al_huesped(cliente_http, admin_db, recepcion, corre
 
 def test_lo_que_hace_pg_cron_se_envia_una_sola_vez(cliente_http, admin_db, correos):
     """La tarea de la base deja el aviso pendiente; la ruta pública lo envía y no lo repite."""
-    ayer = date.today() - timedelta(days=1)
+    ayer = hoy() - timedelta(days=1)
     reserva_bd(admin_db, "SOL-NOVINO", ayer, ayer + timedelta(days=2), habitacion_id=H101)
     admin_db.execute("SELECT * FROM liberar_no_presentados()")
     assert avisos_de(admin_db) == [("reserva_liberada", "SOL-NOVINO", False, 0)]
@@ -231,7 +232,7 @@ def test_lo_que_hace_pg_cron_se_envia_una_sola_vez(cliente_http, admin_db, corre
 
 def test_reintenta_si_el_correo_falla_y_se_rinde(cliente_http, admin_db, monkeypatch):
     """Un envío fallido se reintenta en cada pasada hasta agotar los intentos."""
-    ayer = date.today() - timedelta(days=1)
+    ayer = hoy() - timedelta(days=1)
     reserva_bd(admin_db, "SOL-NOVINO", ayer, ayer + timedelta(days=2), habitacion_id=H101)
     admin_db.execute("SELECT * FROM liberar_no_presentados()")
     monkeypatch.setattr(correo, "enviar", lambda destino, asunto, cuerpo: "error")
@@ -245,7 +246,7 @@ def test_reintenta_si_el_correo_falla_y_se_rinde(cliente_http, admin_db, monkeyp
 
 def test_dominio_de_prueba_cuenta_como_omitido(cliente_http, admin_db, monkeypatch):
     """Un aviso descartado a propósito (correo .test con un proveedor real) no se reintenta."""
-    ayer = date.today() - timedelta(days=1)
+    ayer = hoy() - timedelta(days=1)
     reserva_bd(admin_db, "SOL-NOVINO", ayer, ayer + timedelta(days=2), habitacion_id=H101)
     admin_db.execute("SELECT * FROM liberar_no_presentados()")
     monkeypatch.setattr(correo, "enviar", lambda destino, asunto, cuerpo: "omitido")

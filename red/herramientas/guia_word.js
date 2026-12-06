@@ -25,13 +25,14 @@ function runs(texto, opciones = {}) {
 
 // Párrafo de texto APA: doble espacio y sangría de primera línea.
 const p = (texto) => new Paragraph({ children: runs(texto), indent: { firstLine: 720 }, spacing: { line: 480, before: 0, after: 0 } });
-// Párrafo sin sangría (instrucciones cortas).
-const ps = (texto, extra = {}) => new Paragraph({ children: runs(texto), spacing: { line: 360, before: 60, after: 60 }, ...extra });
+// Viñeta y paso numerado (ref indica la lista, para que cada una empiece en 1).
 const vineta = (texto, nivel = 0) => new Paragraph({ children: runs(texto), numbering: { reference: "vinetas", level: nivel }, spacing: { line: 360, before: 0, after: 60 } });
 const numero = (texto, ref) => new Paragraph({ children: runs(texto), numbering: { reference: ref, level: 0 }, spacing: { line: 360, before: 0, after: 60 } });
+// Títulos APA 7: nivel 1 centrado en negrita, nivel 2 a la izquierda en negrita y nivel 3 en negrita cursiva.
 const h1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] });
 const h2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
 const h3 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(t)] });
+// Salto de página (solo tras la portada y antes del resumen de direcciones).
 const salto = () => new Paragraph({ children: [new PageBreak()] });
 
 // Bloque de comandos: una línea por párrafo, fondo gris y borde izquierdo, interlineado sencillo.
@@ -49,12 +50,16 @@ function comandos(lineas) {
 // ---------- Tablas y figuras con formato APA 7 ----------
 let numTabla = 0;
 let numFigura = 0;
+// Las tablas APA solo llevan líneas horizontales: arriba y abajo del encabezado y al final.
 const BORDE = { style: BorderStyle.SINGLE, size: 6, color: "000000" };
 const NADA = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 
+// Tabla APA numerada: "Tabla N" en negrita, título en cursiva, encabezado que se repite si la tabla
+// cambia de página, filas que no se parten y una nota opcional debajo.
 function tabla(titulo, encabezados, filas, anchos, nota) {
   numTabla += 1;
   const total = anchos.reduce((a, b) => a + b, 0);
+  // Celda con el ancho de su columna; los bordes dependen de si es encabezado o última fila.
   const celda = (texto, j, esEncabezado, ultimaFila) => new TableCell({
     width: { size: anchos[j], type: WidthType.DXA },
     margins: { top: 50, bottom: 50, left: 90, right: 90 },
@@ -84,6 +89,7 @@ function tabla(titulo, encabezados, filas, anchos, nota) {
   return salidaT;
 }
 
+// Figura APA numerada: "Figura N", título en cursiva, la imagen y su nota, unidos en la misma página.
 function figura(titulo, archivo, anchoPx, altoPx, nota) {
   numFigura += 1;
   return [

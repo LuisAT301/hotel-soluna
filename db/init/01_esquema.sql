@@ -31,6 +31,8 @@ CREATE TABLE usuarios (
 -- ---------------------------------------------------------------------
 -- Catálogo de habitaciones y tarifas por temporada
 -- ---------------------------------------------------------------------
+-- Tipo de habitación (estándar, doble, suite...): define cuántas personas
+-- caben y agrupa las habitaciones que se venden al mismo precio.
 CREATE TABLE tipos_habitacion (
     id          smallint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nombre      text     NOT NULL UNIQUE,
@@ -38,6 +40,8 @@ CREATE TABLE tipos_habitacion (
     descripcion text
 );
 
+-- Precio por noche de cada tipo en cada temporada. La llave primaria
+-- (tipo, temporada) impide dos precios distintos para la misma combinación.
 CREATE TABLE tarifas (
     tipo_id      smallint      NOT NULL REFERENCES tipos_habitacion (id),
     temporada    text          NOT NULL CHECK (temporada IN ('alta', 'baja')),
@@ -45,6 +49,9 @@ CREATE TABLE tarifas (
     PRIMARY KEY (tipo_id, temporada)
 );
 
+-- Habitaciones físicas. estado_limpieza sigue el ciclo que usa el tablero
+-- (sucia, en limpieza, limpia, inspeccionada); fuera_de_servicio la saca
+-- de la venta sin borrarla, por ejemplo durante una reparación.
 CREATE TABLE habitaciones (
     id                bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     numero            text     NOT NULL UNIQUE,

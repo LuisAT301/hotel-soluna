@@ -320,9 +320,11 @@ def marca_svg(tipo, px, py, dx):
     s = []
 
     def linea(x1, y1, x2, y2):
+        """Trazo del símbolo (las patas de gallo y las barras de \"uno\")."""
         s.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{GRIS}" stroke-width="1.4"/>')
 
     def circulo(cx):
+        """Círculo de \"cero\" (participación opcional) a la altura de la línea."""
         s.append(f'<circle cx="{cx}" cy="{py}" r="4.5" fill="white" stroke="{GRIS}" stroke-width="1.4"/>')
     if tipo == "ceroMuchos":
         linea(px, py - 7, px + 13 * dx, py)
