@@ -30,6 +30,10 @@ CREATE UNIQUE INDEX solicitudes_una_abierta_idx ON solicitudes (reserva_id) WHER
 CREATE INDEX solicitudes_reserva_idx ON solicitudes (reserva_id);
 CREATE INDEX solicitudes_actualizada_idx ON solicitudes (actualizada_en);
 
+
+-- Mensajes de cada conversación. El autor indica de qué lado vino (huésped
+-- o personal); el personal siempre queda identificado con su usuario, para
+-- saber quién respondió. Al borrar la solicitud se borran sus mensajes.
 CREATE TABLE mensajes (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     solicitud_id bigint      NOT NULL REFERENCES solicitudes (id) ON DELETE CASCADE,

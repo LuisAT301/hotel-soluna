@@ -147,6 +147,7 @@ class Dibujo:
     """Acumula a la vez el SVG (por capas: líneas, formas y textos) y las celdas de draw.io."""
 
     def __init__(self):
+        """Empieza con las capas vacías; n numera las celdas de draw.io e ids guarda la celda de cada entidad."""
         self.lineas, self.formas, self.textos, self.celdas, self.aristas = [], [], [], [], []
         self.n = 0
         self.ids = {}
@@ -275,6 +276,7 @@ def generar(salida):
     rombos.append(("recursiva", texto_r, rx_r, ry_r, False))
     for clave, texto, cx, cy, ident in rombos:
         def rombo(w, h, relleno):
+            """Rombo de la relación centrado en (cx, cy); se dibuja dos veces si la relación es identificadora."""
             return (f'<polygon points="{cx},{cy - h / 2} {cx + w / 2},{cy} {cx},{cy + h / 2} {cx - w / 2},{cy}" '
                     f'fill="{relleno}" stroke="{NARANJA}" stroke-width="1.6"/>')
         d.formas.append(rombo(RW, RH, NARANJA_CLARO))

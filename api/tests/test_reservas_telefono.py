@@ -16,7 +16,7 @@ from app.routers.reservas import garantia_hasta, hoy
 from .conftest import iniciar_sesion
 from .test_gestion import H101, H102, precio, reserva_bd
 
-ENTRADA = date.today() + timedelta(days=30)
+ENTRADA = hoy() + timedelta(days=30)
 SALIDA = ENTRADA + timedelta(days=2)
 
 

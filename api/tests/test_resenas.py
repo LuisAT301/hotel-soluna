@@ -1,7 +1,9 @@
 """Reseñas verificadas: solo opina el titular de una estadía cumplida, una vez por reservación."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
+
+from app.routers.reservas import hoy
 
 from .conftest import iniciar_sesion
 
@@ -15,7 +17,7 @@ def estadia(admin_db, codigo, correo="cliente@soluna.test", estado="finalizada",
     Por defecto, una estadía de dos noches que terminó hace cinco días. Con
     ``con_cuenta=False`` queda sin cliente asociado, como las de recepción o la OTA.
     """
-    salida = salida or date.today() - timedelta(days=5)
+    salida = salida or hoy() - timedelta(days=5)
     cliente_id = None
     if con_cuenta:
         cliente_id = admin_db.execute("SELECT id FROM usuarios WHERE correo = %s", (correo,)).fetchone()[0]
@@ -88,7 +90,7 @@ def test_codigo_inexistente_o_ajeno_responde_igual(cliente_http, admin_db):
 ])
 def test_estadia_no_cumplida_no_admite_resena(cliente_http, admin_db, estado, dias_para_salir):
     """Estadías futuras, canceladas, sin pagar o sin ingreso registrado no admiten reseña (409)."""
-    estadia(admin_db, "SOL-NOCUMP", estado=estado, salida=date.today() + timedelta(days=dias_para_salir))
+    estadia(admin_db, "SOL-NOCUMP", estado=estado, salida=hoy() + timedelta(days=dias_para_salir))
     cliente = iniciar_sesion(cliente_http, "cliente@soluna.test")
     r = opinar(cliente_http, cliente, "SOL-NOCUMP")
     assert r.status_code == 409, r.text
@@ -98,7 +100,7 @@ def test_estadia_no_cumplida_no_admite_resena(cliente_http, admin_db, estado, di
 
 def test_estadia_en_curso_que_ya_llego_a_su_salida_admite_resena(cliente_http, admin_db):
     """Con el ingreso registrado y la fecha de salida cumplida, opina aunque recepción no haya cerrado la salida."""
-    estadia(admin_db, "SOL-ENCUR1", estado="en_curso", salida=date.today())
+    estadia(admin_db, "SOL-ENCUR1", estado="en_curso", salida=hoy())
     cliente = iniciar_sesion(cliente_http, "cliente@soluna.test")
     assert opinar(cliente_http, cliente, "SOL-ENCUR1").status_code == 201
 

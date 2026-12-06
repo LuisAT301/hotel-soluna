@@ -169,6 +169,16 @@ Cuatro funciones de `app.js` se usan en todas partes:
 La regla de seguridad del sitio es que ningún dato que llega de la API se inserta con `innerHTML`: así, un
 nombre de huésped con código malicioso se muestra como texto y no se ejecuta.
 
+### Configuración de Vercel
+
+Cada proyecto de Vercel tiene su `vercel.json`. JSON no admite comentarios, así que se explican aquí:
+
+| Archivo | Qué configura |
+|---|---|
+| `api/vercel.json` | La API corre como una función de Python (`app/main.py`) con un máximo de 30 segundos por solicitud. Se excluyen del paquete las pruebas, el Dockerfile y las dependencias de desarrollo, que solo sirven en local |
+| `simulador/vercel.json` | Lo mismo para el simulador (`main.py`), sin el Dockerfile ni la caché de Python |
+| `web/vercel.json` | Reescrituras: `/api/...` se envía a la API y `/pasarela/tokens` al simulador, de modo que el navegador solo habla con el dominio del sitio y no hace falta CORS. Cabeceras de seguridad para todo el sitio (sin rastreo de tipos MIME, sin marcos, HSTS y sin cámara, micrófono ni ubicación), una política de contenido (CSP) que solo permite scripts y estilos propios, y `Cache-Control: no-store` en las rutas reescritas para que ninguna respuesta con datos personales quede en caché |
+
 ## 8. El simulador
 
 `simulador/simulador.py` define las rutas de las tres empresas externas; `simulador/almacen.py` guarda su
@@ -187,6 +197,11 @@ cada prueba puede revisar qué correo se habría enviado. Hay un archivo de prue
 Las pruebas comprueban comportamientos, no detalles internos: qué responde la API, qué queda en la base y qué
 correo recibe el huésped. Cuando una regla depende de la concurrencia (sobreventa, pagos simultáneos,
 vencimiento con un pago en curso), la prueba la provoca de verdad con conexiones paralelas o filas bloqueadas.
+
+Las fechas de las pruebas se calculan con `hoy()` de `app/routers/reservas.py`, que da la fecha de Costa Rica,
+la misma que usa la API. `date.today()` da la fecha del servidor (UTC), que entre las 6 p. m. y la medianoche
+de Costa Rica ya va en el día siguiente, y haría fallar las pruebas que dependen del día, aunque el código esté
+bien.
 
 ## 10. Convenciones
 

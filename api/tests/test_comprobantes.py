@@ -8,7 +8,7 @@ cancelación, la retención de las imágenes y los permisos de la base.
 """
 import base64
 import os
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import httpx
@@ -16,10 +16,11 @@ import psycopg
 import pytest
 
 from app import config
+from app.routers.reservas import hoy
 
 from .conftest import iniciar_sesion
 
-ENTRADA = date.today() + timedelta(days=60)
+ENTRADA = hoy() + timedelta(days=60)
 SALIDA = ENTRADA + timedelta(days=2)
 # Una imagen PNG real de 1 x 1 píxel
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
