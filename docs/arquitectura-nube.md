@@ -244,6 +244,15 @@ La carga de consultas se acota de otra forma: la API y el simulador tienen un l�
 60 s para una transacción inactiva, en lugar de los minutos que permite PostgreSQL por omisión. Así, una
 consulta defectuosa no puede acaparar la capacidad compartida del plan gratuito.
 
+El costo de cada consulta depende también de los índices. PostgreSQL crea uno para cada llave primaria, pero no
+para las columnas que la referencian, y su documentación advierte que, sin ese índice, borrar o modificar la
+fila referenciada obliga a recorrer la tabla que la referencia (PostgreSQL Global Development Group, s. f.). El
+asesor de rendimiento de Supabase detectó 13 llaves foráneas en esa situación, casi todas columnas que registran
+qué empleado realizó cada operación. La migración del 12 de diciembre de 2026 les agregó índices, y una prueba
+automática revisa el catálogo para que ninguna tabla nueva reintroduzca el problema. Con el volumen actual la
+mejora no es perceptible, pero esos índices ocupan muy poco y evitan que el rendimiento se degrade a medida que
+se acumulan reservas y registros.
+
 Las pantallas que se actualizan solas se diseñaron con el mismo criterio: preguntan solo mientras están
 visibles y cada consulta cuesta un número fijo de sentencias, sin importar cuántos datos haya. El tablero de
 habitaciones pide tres sentencias una vez por minuto; una pantalla abierta durante un turno de 8 horas hace unas
@@ -260,7 +269,7 @@ factura aceptada, pago repetido, cancelación con reembolso, protección del pan
 servicios, el registro en Hacienda y el aviso firmado de la OTA. Cancela al final las reservas que crea.
 
 En su ejecución del 18 de noviembre de 2026 aprobó las 19 comprobaciones, con una mediana de 227 ms y un
-máximo de 605 ms por paso. Las 237 pruebas automáticas de `api/tests` cubren, además, los casos que no
+máximo de 605 ms por paso. Las 238 pruebas automáticas de `api/tests` cubren, además, los casos que no
 conviene provocar en producción, como la caída de la pasarela o avisos alterados.
 
 ### 9.1. Prueba de carga
@@ -296,6 +305,9 @@ National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.
 
 PCI Security Standards Council. (2022). *Payment Card Industry Data Security Standard: Requirements and
 testing procedures* (Version 4.0). https://www.pcisecuritystandards.org
+
+PostgreSQL Global Development Group. (s. f.). *Constraints*. En *PostgreSQL 17 documentation* (sección 5.5).
+Recuperado el 12 de diciembre de 2026, de https://www.postgresql.org/docs/17/ddl-constraints.html
 
 Supabase. (s. f.). *Understanding database and disk size*. Recuperado el 21 de noviembre de 2026, de
 https://supabase.com/docs/guides/platform/database-size

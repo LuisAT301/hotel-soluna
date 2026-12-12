@@ -43,6 +43,7 @@ CREATE TABLE cargos (
     CHECK ((anulado_en IS NULL) = (motivo_anulacion IS NULL)),
     CHECK (motivo_anulacion IS NULL OR char_length(motivo_anulacion) BETWEEN 3 AND 200)
 );
+-- La cuenta de una estadía reúne sus cargos por reserva
 CREATE INDEX cargos_reserva_idx ON cargos (reserva_id);
 
 -- Pagos recibidos en la recepción (al llegar, durante la estadía o al salir)

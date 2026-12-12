@@ -110,7 +110,7 @@ cada lado nombra al otro: si cambia uno, debe cambiar el otro. Las pruebas compr
 ## 5. La base de datos
 
 **Dos versiones del mismo esquema.** `db/init/` crea la base local de Docker en el esquema `public`, en orden
-numérico (`01` a `15`). `supabase/migrations/` aplica lo mismo en Supabase, en el esquema `hotel`. Cada archivo
+numérico (`01` a `16`). `supabase/migrations/` aplica lo mismo en Supabase, en el esquema `hotel`. Cada archivo
 de `db/init/` termina con la nota *Si cambia este archivo, actualice también supabase/migrations*. Una migración
 ya aplicada en Supabase no se modifica: los cambios van en una migración nueva.
 
@@ -132,6 +132,13 @@ reemplaza `14`. La versión vigente es siempre la del archivo de número mayor, 
 | `resenas`, `suscriptores` | Opiniones verificadas y correos para novedades |
 | `avisos_correo` | Correos que dejan las tareas automáticas para que la API los envíe |
 | `bitacora` | Quién hizo qué, sobre qué y cuándo; nunca se modifica |
+
+**Índices.** PostgreSQL indexa sola cada llave primaria, pero no las columnas que la referencian. Cada llave
+foránea tiene su índice, porque sin él buscar por esa columna o borrar la fila referenciada (un usuario, una
+reserva) recorre la tabla hija completa. Los que faltaban están en `16_indices_llaves_foraneas.sql`, y
+`api/tests/test_esquema.py` falla si una tabla nueva trae una llave foránea sin índice. Además hay índices para
+las búsquedas frecuentes (la bitácora por código de reserva, las solicitudes por reserva y por última
+actualización) e índices únicos parciales para reglas de negocio (un comprobante en revisión por reserva).
 
 **Usuarios de la base.** La API usa `app_hotel`, con los permisos mínimos que necesita cada tabla; los
 respaldos usan `respaldo`, de solo lectura; el administrador (`postgres`) solo lo usan las migraciones, las
