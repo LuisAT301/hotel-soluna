@@ -56,6 +56,9 @@ https://app.diagrams.net):
 Para entender el código por dentro (capas de la API, recorrido de una solicitud, dónde vive cada regla y cómo
 agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
 
+El informe técnico final, en formato APA 7, está en [`docs/Informe-tecnico-final.docx`](docs/Informe-tecnico-final.docx)
+(lo genera `docs/herramientas/informe_word.js`).
+
 Los cinco diagramas del bloque 6 (de `arquitectura-nube` a `tareas-automaticas`) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
 draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El modelo entidad-relación, con sus 17
 entidades, lo genera `docs/herramientas/modelo_er.py` de la misma forma, y además avisa si alguna forma o línea se
