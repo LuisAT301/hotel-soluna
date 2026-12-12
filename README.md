@@ -56,7 +56,7 @@ https://app.diagrams.net):
 Para entender el código por dentro (capas de la API, recorrido de una solicitud, dónde vive cada regla y cómo
 agregar una función), lea la [guía del código](docs/guia-del-codigo.md).
 
-Los cinco primeros diagramas (bloque 6) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
+Los cinco diagramas del bloque 6 (de `arquitectura-nube` a `tareas-automaticas`) los genera `docs/herramientas/diagramas.py`, con las mismas posiciones en SVG y en
 draw.io: `python3 docs/herramientas/diagramas.py docs/diagramas`. El modelo entidad-relación, con sus 17
 entidades, lo genera `docs/herramientas/modelo_er.py` de la misma forma, y además avisa si alguna forma o línea se
 superpone con otra al mover una posición; el relacional, con todas las columnas, tipos y claves tal como están en
@@ -656,10 +656,17 @@ del proveedor. La API, Nginx, el simulador y Mailpit siguen corriendo en Docker.
 
 El esquema ya está aplicado en el proyecto del equipo: las migraciones de `supabase/migrations/`
 aparecen en *Database > Migrations* del panel, con las 46 habitaciones, las tarifas y los usuarios de la
-base (`app_hotel` y `respaldo`) creados, pero todavía sin inicio de sesión. La tercera migración crea el
+base (`app_hotel` y `respaldo`) creados. La API en Vercel se conecta como `app_hotel` y los respaldos como
+`respaldo`, cada uno con su propia contraseña. La tercera migración crea el
 esquema `simulador` y su usuario, que usa solo la versión de Vercel (fase 2). Los nombres de los archivos
 coinciden con las versiones que registró Supabase, así que la integración con GitHub no intentará
 aplicarlas otra vez al fusionar en `main`.
+
+Los asesores del panel (*Advisors*) no reportan problemas de seguridad. En rendimiento, la migración
+`20261212001229_indices_llaves_foraneas.sql` agregó los 13 índices que faltaban en llaves foráneas. A cambio,
+el asesor los muestra como "sin usar" (*unused index*, nivel informativo): con tablas tan pequeñas, PostgreSQL
+suele preferir leer la tabla completa, y algunos solo intervienen al borrar un usuario o una reserva. Ese aviso
+se acepta, porque los índices ocupan muy poco y empiezan a servir a medida que crecen los datos.
 
 Todo el equipo comparte esa base, por eso la contraseña del usuario de la API es una sola: la genera la
 primera persona y los demás usan la misma.
@@ -1150,7 +1157,7 @@ Además, Nginx publica `https://localhost/pasarela/tokens`, la única ruta del s
 
 ## Pruebas
 
-`api/tests` contiene 237 pruebas automáticas. Se ejecutan contra un PostgreSQL real, creado con los mismos
+`api/tests` contiene 238 pruebas automáticas. Se ejecutan contra un PostgreSQL real, creado con los mismos
 scripts de `db/init/`, y levantan por su cuenta el simulador de servicios externos; los correos no se envían, se
 guardan en una lista para revisarlos.
 
@@ -1183,7 +1190,7 @@ export JWT_SECRET="$(openssl rand -hex 32)" DEMO_PASSWORD="$(openssl rand -hex 8
 python -m pytest
 ```
 
-El resultado esperado es `236 passed, 1 skipped`: la prueba omitida revisa la limpieza del esquema del
+El resultado esperado es `237 passed, 1 skipped`: la prueba omitida revisa la limpieza del esquema del
 simulador, que solo existe en Supabase. Para una sola prueba o un solo archivo:
 `python -m pytest tests/test_avisos.py -k vence`. Al terminar, `docker rm -f soluna-pruebas` borra la base.
 
@@ -1244,6 +1251,8 @@ simulador, que solo existe en Supabase. Para una sola prueba o un solo archivo:
 - Notas de crédito: consecutivo propio tipo 03, mismo monto y referencia a la factura que recibe Hacienda,
   correo, consulta de la factura anulada, reserva pagada por SINPE Móvil, sin factura no hay nota, factura
   rechazada que no se anula, simulador que exige la referencia y reglas de la base.
+- Esquema de la base: toda llave foránea tiene un índice (la misma revisión que hace el asesor de rendimiento
+  de Supabase), de modo que una tabla nueva sin índice hace fallar las pruebas.
 - Mantenimiento de la base: retención de un año, recorte a 90 días con ocupación alta, vigilancia sin efectos
   con ocupación normal, limpieza de idempotencia, función vedada a la API y límites de tiempo por consulta.
 
@@ -1302,8 +1311,6 @@ docker compose logs simulador        # cambie "simulador" por el servicio que fa
 
 ## Límites conocidos del prototipo
 
-- Al cancelar una reserva pagada se reembolsa el dinero, pero todavía no se emite la nota de crédito electrónica que anula la factura.
-- Una reserva en línea que nunca se paga mantiene ocupada la habitación hasta que alguien la cancela; falta un vencimiento automático.
 - En Docker, el simulador guarda todo en memoria: al reiniciarlo se pierden sus registros (no los del hotel). En Vercel los guarda en Supabase.
 - En Docker, los avisos de la OTA llegan a la API por la red interna. En Vercel entran por Internet, con HTTPS y firma.
 - Los límites de solicitudes de Nginx (inicio de sesión, tarjetas y suscripciones) aún no están replicados en Vercel.
@@ -1316,9 +1323,13 @@ docker compose logs simulador        # cambie "simulador" por el servicio que fa
 - [x] **Nube:** base en Supabase; API (fase 1), simulador (fase 2) y sitio (fase 3) en Vercel; correo real con Brevo (fase 4); documentación y prueba completa (fase 5).
 - [x] **Bloque 4:** respaldos automáticos de Supabase, nodo de contingencia, simulacro y regreso a la nube.
 - [x] **Bloque 4 (carga):** prueba de carga con Locust contra Docker y Vercel.
-- [x] **Bloque 5:** red en Packet Tracer (configuraciones y guía).
-- [x] **Bloque 6:** diagramas de arquitectura en la nube, despliegue en Docker, ciclo de la reserva, flujo de pago y
-  tareas automáticas.
+- [x] **Bloque 5:** red en Packet Tracer (configuraciones, guía, vista de armado y guía en Word con el direccionamiento IP).
+- [x] **Bloque 6:** diagramas de arquitectura en la nube, despliegue en Docker, ciclo de la reserva, flujo de pago,
+  tareas automáticas, modelo entidad-relación, modelo relacional y arquitectura final con iconos animados.
+- [x] **Operación del hotel:** recepción, tablero de habitaciones, chat de solicitudes, reservas por teléfono,
+  cuenta de la habitación, pagos con comprobante, avisos por correo, vencimiento de reservas sin pagar y notas de
+  crédito, con sus tareas automáticas en `pg_cron`.
+- [x] **Cierre:** código comentado, guía del código, índices en todas las llaves foráneas y 238 pruebas automáticas.
 
 ## Estructura
 
